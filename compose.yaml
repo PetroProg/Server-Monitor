@@ -6,7 +6,7 @@ services:
     container_name: server-monitor
     restart: unless-stopped
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     env_file:
       - .env
     environment:
