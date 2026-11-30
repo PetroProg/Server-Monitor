@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Settings, Themes & RU/EN i18n (Strictly RU and EN only)
+   Settings, Themes, Server Filter & RU/EN i18n (Strictly RU and EN only)
    ========================================================================== */
 
 const STORAGE_KEY = 'sm_settings_v1';
+const SERVER_FILTER_KEY = 'sm_server_filter_v1';
 
 export const THEME_PRESETS = [
   {
@@ -40,6 +41,7 @@ export const THEME_PRESETS = [
 ];
 
 export const REFRESH_INTERVALS = [5, 10, 30, 60, 0];
+export const SERVER_FILTERS = ['all', 'petroprog', 'flex5'];
 
 const DEFAULT_SETTINGS = {
   theme: 'obsidian-amber',
@@ -49,27 +51,32 @@ const DEFAULT_SETTINGS = {
 
 const DICT = {
   ru: {
-    navServer: 'Сервер',
+    navServer: 'Серверы',
     navAgents: 'Агенты',
     navSettings: 'Настройки',
-    serverTitle: 'Сервер petroprog',
+    serverTitle: 'Кластер серверов',
+    serverSinglePrefix: 'Сервер',
+    serverAll: 'Все',
     agentsTitle: 'Питание и Агенты',
     settingsTitle: 'Настройки',
     beszelLive: 'Beszel Live',
-    beszelOffline: 'Beszel Оффлайн',
+    beszelOffline: 'Оффлайн',
+    nodeOnline: 'ONLINE',
+    nodeOffline: 'OFFLINE',
     kpiCpu: 'CPU',
     kpiRam: 'RAM',
-    kpiDisk: 'SSD',
-    kpiPower: 'Питание',
+    kpiDisk: 'SSD / NVMe',
+    kpiPower: 'Питание / Аптайм',
     containersTitle: 'Docker-контейнеры',
     filterAll: 'Все',
     filterAi: 'AI News',
     filterMedia: 'Медиа и сервисы',
     filterOther: 'Прочие',
-    searchPlaceholder: 'Поиск по имени или образу...',
+    searchPlaceholder: 'Поиск по имени, серверу или образу...',
     colName: 'Контейнер',
     colCpu: 'CPU %',
     colRam: 'RAM',
+    detailServer: 'Сервер',
     detailImage: 'Образ',
     detailStatus: 'Статус',
     detailPorts: 'Порты',
@@ -84,7 +91,8 @@ const DICT = {
     nokiaUpdated: 'Обновлено',
     sensorsTitle: 'Сенсоры и Сеть',
     watchdogsTitle: 'Telegram Watchdogs',
-    linksTitle: 'Сервисы сервера',
+    linksTitle: 'Сервисы и панели',
+    kioskLinkLabel: 'Сенсорный Киоск',
     activePill: 'Активен',
     offlinePill: 'Оффлайн',
     loadAvgLabel: 'Нагрузка (1/5/15м)',
@@ -102,30 +110,47 @@ const DICT = {
     pwaHintAndroid: 'Если кнопка недоступна, откройте меню браузера и выберите «Установить приложение».',
     cacheCleared: 'Кэш очищен, перезагрузка...',
     settingsSaved: 'Настройки сохранены',
-    noData: 'Нет данных от Beszel Hub',
+    noData: 'Сервер недоступен (OFFLINE) или нет данных от Beszel',
+    kioskTabOverview: 'Обзор',
+    kioskTabFlex5: 'Контейнеры flex5',
+    kioskTabPetroprog: 'Контейнеры petroprog',
+    kioskServersHeading: 'Серверы кластера',
+    kioskProjectsHeading: 'Домашние проекты в реальном времени',
+    kioskUpdatedLabel: 'Обновлено',
+    kioskBackoffLabel: 'Повтор через',
+    kioskCloseBtn: 'Закрыть',
+    kioskHostLabel: 'Хост',
+    kioskPlannedLabel: 'План',
+    kioskContainersShort: 'конт.',
+    kioskTapHint: 'Нажмите для деталей',
   },
   en: {
-    navServer: 'Server',
+    navServer: 'Servers',
     navAgents: 'Agents',
     navSettings: 'Settings',
-    serverTitle: 'Server petroprog',
+    serverTitle: 'Server Cluster',
+    serverSinglePrefix: 'Server',
+    serverAll: 'All',
     agentsTitle: 'Power & Agents',
     settingsTitle: 'Settings',
     beszelLive: 'Beszel Live',
-    beszelOffline: 'Beszel Offline',
+    beszelOffline: 'Offline',
+    nodeOnline: 'ONLINE',
+    nodeOffline: 'OFFLINE',
     kpiCpu: 'CPU',
     kpiRam: 'RAM',
-    kpiDisk: 'SSD',
-    kpiPower: 'Power',
+    kpiDisk: 'SSD / NVMe',
+    kpiPower: 'Power / Uptime',
     containersTitle: 'Docker Containers',
     filterAll: 'All',
     filterAi: 'AI News',
     filterMedia: 'Media & Apps',
     filterOther: 'Other',
-    searchPlaceholder: 'Filter by name or image...',
+    searchPlaceholder: 'Filter by name, server, or image...',
     colName: 'Container',
     colCpu: 'CPU %',
     colRam: 'RAM',
+    detailServer: 'Server',
     detailImage: 'Image',
     detailStatus: 'Status',
     detailPorts: 'Ports',
@@ -140,7 +165,8 @@ const DICT = {
     nokiaUpdated: 'Updated',
     sensorsTitle: 'Sensors & Network',
     watchdogsTitle: 'Telegram Watchdogs',
-    linksTitle: 'Server Services',
+    linksTitle: 'Services & Panels',
+    kioskLinkLabel: 'Touch Kiosk',
     activePill: 'Active',
     offlinePill: 'Offline',
     loadAvgLabel: 'Load Avg (1/5/15m)',
@@ -158,7 +184,19 @@ const DICT = {
     pwaHintAndroid: 'If unavailable, open your browser menu and select "Install app".',
     cacheCleared: 'Cache cleared, reloading...',
     settingsSaved: 'Settings updated',
-    noData: 'Waiting for Beszel Hub',
+    noData: 'Server OFFLINE or waiting for Beszel Hub',
+    kioskTabOverview: 'Overview',
+    kioskTabFlex5: 'flex5 Containers',
+    kioskTabPetroprog: 'petroprog Containers',
+    kioskServersHeading: 'Cluster Servers',
+    kioskProjectsHeading: 'Real-Time Home Projects',
+    kioskUpdatedLabel: 'Updated',
+    kioskBackoffLabel: 'Retry in',
+    kioskCloseBtn: 'Close',
+    kioskHostLabel: 'Host',
+    kioskPlannedLabel: 'Target',
+    kioskContainersShort: 'ct.',
+    kioskTapHint: 'Tap for details',
   },
 };
 
@@ -184,6 +222,26 @@ export function saveSettings(patch) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   applyTheme(next.theme);
   return next;
+}
+
+export function loadServerFilter() {
+  try {
+    const val = (localStorage.getItem(SERVER_FILTER_KEY) || 'all').trim().toLowerCase();
+    return SERVER_FILTERS.includes(val) ? val : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+export function saveServerFilter(server) {
+  const val = String(server || 'all').trim().toLowerCase();
+  const safe = SERVER_FILTERS.includes(val) ? val : 'all';
+  try {
+    localStorage.setItem(SERVER_FILTER_KEY, safe);
+  } catch {
+    // Ignore storage quota issues
+  }
+  return safe;
 }
 
 export function applyTheme(themeId) {

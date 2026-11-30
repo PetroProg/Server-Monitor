@@ -35,3 +35,10 @@ Thumbs.db
 # Local state & agent instructions (never push to GitHub)
 STATE.md
 GEMINI.md
+
+# Beszel hub data, agent state & sockets (never commit)
+beszel_data/
+beszel_socket/
+beszel_agent_data/
+*.bak-pre-beszel
+!.env.beszel.example

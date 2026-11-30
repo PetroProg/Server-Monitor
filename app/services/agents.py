@@ -1,4 +1,4 @@
-"""Agents, power, sensors, and watchdog status aggregator."""
+"""Agents, power, multi-server sensors, and watchdog status aggregator."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -9,15 +9,16 @@ import httpx
 from app.config import settings
 from app.schemas import (
     AgentsOverviewResponse,
+    NetworkInterfaceInfo,
     NokiaAgentInfo,
     NokiaHistoryPoint,
     WatchdogItem,
+    WifiInfo,
 )
 from app.services.beszel import beszel_client
 
 logger = logging.getLogger("server_monitor.agents")
 
-# Local fallback state if POST /api/agents/nokia/battery receives direct heartbeats
 _local_nokia_override: Optional[Dict[str, Any]] = None
 _local_nokia_history: List[NokiaHistoryPoint] = []
 
@@ -110,16 +111,64 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
     )
 
 
-async def get_agents_overview() -> AgentsOverviewResponse:
-    """Aggregates Nokia 6.1, server sensors/network, and Telegram watchdogs."""
+async def get_agents_overview(server: str = "all") -> AgentsOverviewResponse:
+    """Aggregates Nokia 6.1, server sensors/network (petroprog, flex5, or all), and Telegram watchdogs."""
     now_str = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+    target = (server or "all").strip().lower()
 
-    bundle = await beszel_client.fetch_system_bundle()
-    containers = await beszel_client.get_containers()
-    nokia = await fetch_nokia_status()
+    if target in ("", "all"):
+        (systems_resp, all_containers), nokia = await asyncio.gather(
+            beszel_client.get_systems_and_containers(),
+            fetch_nokia_status(),
+        )
+        systems = [s for s in systems_resp.systems if s.key in ("petroprog", "flex5")]
+        online_systems = [s for s in systems if s.online]
 
-    wifi, interfaces, sensors = beszel_client.extract_wifi_and_interfaces(bundle)
-    bot_running = any(c.name == "news_ai_bot" and c.is_running for c in containers.containers)
+        combined_temps: Dict[str, float] = {}
+        interfaces: List[NetworkInterfaceInfo] = []
+        wifi = WifiInfo()
+        for s in online_systems:
+            for tk, tv in (s.cpu.temps or {}).items():
+                prefix = f"{s.key}: " if len(online_systems) > 1 else ""
+                combined_temps[f"{prefix}{tk}"] = tv
+            for iface in s.interfaces:
+                interfaces.append(
+                    NetworkInterfaceInfo(
+                        name=f"{s.key}:{iface.name}" if len(online_systems) > 1 else iface.name,
+                        server=s.key,
+                        rx_bps=iface.rx_bps,
+                        tx_bps=iface.tx_bps,
+                        rx_total_bytes=iface.rx_total_bytes,
+                        tx_total_bytes=iface.tx_total_bytes,
+                    )
+                )
+            if not wifi.ssid and (s.wifi.ssid or s.wifi.rssi_dbm is not None):
+                wifi = s.wifi
+
+        sensors: Dict[str, Any] = {}
+        if online_systems:
+            sensors = {
+                "temps": combined_temps,
+                "load": {
+                    "min1": round(sum(s.load.min1 for s in online_systems), 2),
+                    "min5": round(sum(s.load.min5 for s in online_systems), 2),
+                    "min15": round(sum(s.load.min15 for s in online_systems), 2),
+                },
+                "swap_used_gb": round(sum(s.memory.swap_used_gb for s in online_systems), 2),
+                "swap_total_gb": round(sum(s.memory.swap_total_gb for s in online_systems), 2),
+            }
+        containers_list = all_containers
+    else:
+        bundle, containers_resp, nokia = await asyncio.gather(
+            beszel_client.fetch_system_bundle(target),
+            beszel_client.get_containers(target),
+            fetch_nokia_status(),
+        )
+        wifi, interfaces, sensors = beszel_client.extract_wifi_and_interfaces(bundle, server_key=target)
+        containers_list = getattr(containers_resp, "containers", []) or []
+        systems = []
+
+    bot_running = any(c.name == "news_ai_bot" and c.is_running for c in containers_list)
 
     watchdogs = [
         WatchdogItem(
@@ -146,6 +195,7 @@ async def get_agents_overview() -> AgentsOverviewResponse:
     ]
 
     return AgentsOverviewResponse(
+        server=target,
         nokia=nokia,
         sensors=sensors,
         wifi=wifi,
@@ -156,5 +206,6 @@ async def get_agents_overview() -> AgentsOverviewResponse:
             "beszel": settings.BESZEL_PUBLIC_PORT,
             "adguard": settings.ADGUARD_PUBLIC_PORT,
         },
+        systems=systems,
         updated_at=now_str,
     )

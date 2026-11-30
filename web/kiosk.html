@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="obsidian-amber">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Server Monitor — Touch Kiosk</title>
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('sm_settings_v1');
+        var cfg = raw ? JSON.parse(raw) : {};
+        var colors = { 'obsidian-amber': '#0d0d0f', 'nordic-paper': '#f6f5f0', 'emerald-ops': '#090e0c', 'velvet-coral': '#110e15' };
+        var th = colors[cfg.theme] ? cfg.theme : 'obsidian-amber';
+        document.documentElement.dataset.theme = th;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', colors[th]);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/themes.css?v=1">
+  <link rel="stylesheet" href="/css/kiosk.css?v=1">
+</head>
+<body class="kiosk-body">
+
+  <!-- Top Touch Bar -->
+  <header class="kiosk-topbar">
+    <div class="kiosk-clock-group">
+      <div id="kiosk-clock" class="kiosk-clock mono">--:--:--</div>
+      <div class="kiosk-date-stack">
+        <div id="kiosk-date" class="kiosk-date">---</div>
+        <div class="kiosk-badges-row">
+          <span id="kiosk-cluster-pill" class="kpill kpill-ok">
+            <span class="kdot pulse"></span>
+            <span id="kiosk-cluster-text">--/-- ONLINE</span>
+          </span>
+          <span id="kiosk-desktop-pill" class="kpill" title="DESKTOP-NA86L48">
+            <span id="kiosk-desktop-dot" class="kdot"></span>
+            <span id="kiosk-desktop-text" class="mono">PC: --</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Large Touch View Tabs -->
+    <nav class="kiosk-tabs" role="tablist" aria-label="Kiosk views">
+      <button type="button" class="ktab active" data-kiosk-tab="overview">
+        <span data-i18n="kioskTabOverview">Обзор</span>
+      </button>
+      <button type="button" class="ktab" data-kiosk-tab="flex5">
+        <span id="ktab-dot-flex5" class="kdot"></span>
+        <span data-i18n="kioskTabFlex5">Контейнеры flex5</span>
+        <span id="ktab-count-flex5" class="ktab-badge mono">0</span>
+      </button>
+      <button type="button" class="ktab" data-kiosk-tab="petroprog">
+        <span id="ktab-dot-petroprog" class="kdot"></span>
+        <span data-i18n="kioskTabPetroprog">Контейнеры petroprog</span>
+        <span id="ktab-count-petroprog" class="ktab-badge mono">0</span>
+      </button>
+    </nav>
+
+    <!-- Right Touch Actions -->
+    <div class="kiosk-actions">
+      <span id="kiosk-sync-info" class="kiosk-sync mono">--:--:--</span>
+      <button id="kiosk-lang-btn" type="button" class="kaction-btn mono" aria-label="Switch language">RU</button>
+      <button id="kiosk-theme-btn" type="button" class="kaction-btn" aria-label="Cycle theme" title="Theme">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <span id="kiosk-theme-label" class="kaction-label">Amber</span>
+      </button>
+      <button id="kiosk-refresh-btn" type="button" class="kaction-btn kaction-icon" aria-label="Refresh now">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 1920x1080 Content Stage -->
+  <main class="kiosk-stage">
+    <!-- TAB 1: OVERVIEW (2 Server Cards + 4x2 Projects Grid) -->
+    <section id="kiosk-view-overview" class="kiosk-overview-layout">
+      <div class="kiosk-section-block">
+        <div class="kiosk-section-head">
+          <h2 class="kiosk-section-title" data-i18n="kioskServersHeading">Серверы кластера</h2>
+          <span id="kiosk-containers-summary" class="kiosk-section-meta mono">Docker: --/--</span>
+        </div>
+        <div id="kiosk-servers-grid" class="kiosk-servers-grid"></div>
+      </div>
+
+      <div class="kiosk-section-block kiosk-projects-section">
+        <div class="kiosk-section-head">
+          <h2 class="kiosk-section-title" data-i18n="kioskProjectsHeading">Домашние проекты в реальном времени</h2>
+          <span id="kiosk-projects-summary" class="kiosk-section-meta mono">--/8 UP</span>
+        </div>
+        <div id="kiosk-projects-grid" class="kiosk-projects-grid"></div>
+      </div>
+    </section>
+
+    <!-- TABS 2 & 3: CONTAINERS BY SERVER -->
+    <section id="kiosk-view-containers" class="kiosk-containers-layout hidden">
+      <div class="kiosk-ct-toolbar">
+        <div class="kiosk-stack-pills">
+          <button type="button" class="kchip active" data-kstack="all" data-i18n="filterAll">Все</button>
+          <button type="button" class="kchip" data-kstack="ai_news" data-i18n="filterAi">AI News</button>
+          <button type="button" class="kchip" data-kstack="media_apps" data-i18n="filterMedia">Медиа и сервисы</button>
+          <button type="button" class="kchip" data-kstack="other" data-i18n="filterOther">Прочие</button>
+        </div>
+        <div id="kiosk-ct-node-summary" class="kiosk-section-meta mono">--</div>
+      </div>
+      <div id="kiosk-containers-grid" class="kiosk-ct-grid"></div>
+    </section>
+  </main>
+
+  <!-- Read-Only Project Containers Touch Modal -->
+  <div id="kiosk-modal-backdrop" class="kiosk-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="kiosk-modal">
+      <div class="kiosk-modal-head">
+        <div>
+          <h3 id="kiosk-modal-title" class="kiosk-modal-title">Project</h3>
+          <div id="kiosk-modal-sub" class="kiosk-modal-sub mono">--</div>
+        </div>
+        <button id="kiosk-modal-close" type="button" class="kaction-btn" data-i18n="kioskCloseBtn">Закрыть</button>
+      </div>
+      <div id="kiosk-modal-body" class="kiosk-modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/pages/kiosk.js?v=1"></script>
+</body>
+</html>

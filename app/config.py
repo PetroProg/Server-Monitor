@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     APP_PORT: int = 8085
 
     # Beszel Hub connection (read-only API)
-    BESZEL_URL: str = "http://host.docker.internal:8090"
+    BESZEL_URL: str = "http://beszel:8090"
     BESZEL_EMAIL: str = ""
     BESZEL_PASSWORD: str = ""
     BESZEL_TIMEOUT_SECONDS: float = 3.0
@@ -26,6 +26,19 @@ class Settings(BaseSettings):
     # News-AI companion API for Nokia 6.1 battery history
     NEWS_AI_API_URL: str = "http://news_ai_app:8000"
     NEWS_AI_TIMEOUT_SECONDS: float = 4.0
+
+    # Project health-check catalog (strict anti-SSRF allowlist + short timeouts + TTL cache)
+    HEALTHCHECK_TIMEOUT_SECONDS: float = 2.5
+    HEALTHCHECK_CACHE_TTL_SECONDS: float = 12.0
+    HEALTHCHECK_ALLOWED_HOSTS: str = (
+        "127.0.0.1,localhost,petroprog,flex5,desktop-na86l48,"
+        "100.107.4.120,100.100.220.48,100.114.251.81,"
+        "192.168.178.65,192.168.178.55,"
+        "petroprog.tail703e6c.ts.net,flex5.tail703e6c.ts.net,desktop-na86l48.tail703e6c.ts.net,"
+        "beszel,server-monitor,news_ai_app,vpn-controler"
+    )
+    PROJECTS_CATALOG_JSON: str = ""
+    DESKTOP_OLLAMA_URL: str = "http://100.114.251.81:11434/api/version"
 
     # Public ports for external quick links on Agents page
     BESZEL_PUBLIC_PORT: int = 8090

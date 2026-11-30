@@ -1,10 +1,11 @@
 /* ==========================================================================
-   Page 2: Power, Nokia 6.1 Agent, Server Sensors, Network & Telegram Watchdogs
+   Page 2: Power, Nokia 6.1 Agent, Multi-Server Sensors, Network & Watchdogs
    ========================================================================== */
 
-import { loadSettings, t } from '../core/settings.js';
+import { loadServerFilter, loadSettings, saveServerFilter, t } from '../core/settings.js';
 import { escapeHtml, initShell, sparklineSvg } from '../core/shell.js';
 
+let currentServer = loadServerFilter();
 let refreshTimer = null;
 let retryTimer = null;
 let abortCtrl = null;
@@ -37,6 +38,28 @@ function formatRelativeTime(isoStr) {
   if (diffH < 48) return lang === 'en' ? `${diffH}h ago` : `${diffH}ч назад`;
   const diffD = Math.floor(diffH / 24);
   return lang === 'en' ? `${diffD}d ago` : `${diffD}д назад`;
+}
+
+function syncServerTabsUi() {
+  document.querySelectorAll('[data-server-pick]').forEach((btn) => {
+    const active = btn.dataset.serverPick === currentServer;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const srvPill = document.getElementById('sensors-server-pill');
+  if (srvPill) {
+    srvPill.textContent = currentServer === 'all' ? t('serverAll') : currentServer;
+  }
+}
+
+function updateDots(systems) {
+  for (const key of ['petroprog', 'flex5']) {
+    const dot = document.getElementById(`srv-dot-${key}`);
+    const node = (systems || []).find((s) => s.key === key);
+    if (dot && node) {
+      dot.className = `dot ${node.online ? 'pulse' : 'err'}`;
+    }
+  }
 }
 
 function renderNokia(nokia) {
@@ -175,32 +198,39 @@ async function fetchAgents({ isRetry = false } = {}) {
   abortCtrl = controller;
   const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-  let gotStale = false;
+  const srvParam = encodeURIComponent(currentServer);
+  let failed = false;
   try {
-    const resp = await fetch('/api/agents/overview', { cache: 'no-store', signal: controller.signal });
-    if (resp.headers.get('X-SM-Cache') === 'stale') {
-      gotStale = true;
+    const [resp, sysResp] = await Promise.all([
+      fetch(`/api/agents/overview?server=${srvParam}`, { cache: 'no-store', signal: controller.signal }),
+      fetch('/api/systems', { cache: 'no-store', signal: controller.signal }),
+    ]);
+    if (sysResp.ok) {
+      const sysBody = await sysResp.json();
+      updateDots(sysBody.systems);
     }
-    if (!resp.ok) return;
+    if (!resp.ok) {
+      failed = true;
+      return;
+    }
     const data = await resp.json();
     renderNokia(data.nokia);
     renderSensorsAndNetwork(data);
     renderWatchdogs(data);
     updateQuickLinks(data.quick_links);
-  } catch {
-    gotStale = true;
-    // Graceful no-op on transient outage
+  } catch (err) {
+    if (err?.name !== 'AbortError') failed = true;
   } finally {
     clearTimeout(timeoutId);
     if (abortCtrl === controller) {
       abortCtrl = null;
       if (btn) btn.classList.remove('spinning');
     }
-    if (gotStale && !isRetry && !document.hidden) {
+    if (failed && !isRetry && !document.hidden) {
       retryTimer = setTimeout(() => {
         retryTimer = null;
         if (!document.hidden) fetchAgents({ isRetry: true });
-      }, 2500);
+      }, 3000);
     }
   }
 }
@@ -223,12 +253,26 @@ function resumeAndRefresh() {
   const now = Date.now();
   if (now - lastResumeAt < 600) return;
   lastResumeAt = now;
+  currentServer = loadServerFilter();
+  syncServerTabsUi();
   scheduleRefresh();
   fetchAgents();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   initShell('agents');
+  syncServerTabsUi();
+
+  document.querySelectorAll('[data-server-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.serverPick || 'all';
+      if (next === currentServer) return;
+      currentServer = saveServerFilter(next);
+      syncServerTabsUi();
+      fetchAgents();
+    });
+  });
+
   document.getElementById('refresh-btn')?.addEventListener('click', () => fetchAgents());
   document.addEventListener('visibilitychange', resumeAndRefresh);
   window.addEventListener('pageshow', resumeAndRefresh);

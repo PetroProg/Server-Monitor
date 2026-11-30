@@ -26,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/css/themes.css?v=1">
-  <link rel="stylesheet" href="/css/app.css?v=1">
+  <link rel="stylesheet" href="/css/app.css?v=2">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
       </div>
 
       <nav class="desktop-nav" aria-label="Main">
-        <a href="/server" data-nav="server" data-i18n="navServer">Сервер</a>
+        <a href="/server" data-nav="server" data-i18n="navServer">Серверы</a>
         <a href="/agents" data-nav="agents" data-i18n="navAgents">Агенты</a>
         <a href="/settings" data-nav="settings" data-i18n="navSettings">Настройки</a>
       </nav>
@@ -53,6 +53,21 @@
   </header>
 
   <main class="app-shell">
+    <!-- Persistent Multi-Server Switcher -->
+    <div id="server-switcher" class="server-switcher" role="tablist" aria-label="Server selector">
+      <button type="button" class="srv-tab active" data-server-pick="all">
+        <span data-i18n="serverAll">Все</span>
+      </button>
+      <button type="button" class="srv-tab" data-server-pick="petroprog">
+        <span id="srv-dot-petroprog" class="dot"></span>
+        <span>petroprog</span>
+      </button>
+      <button type="button" class="srv-tab" data-server-pick="flex5">
+        <span id="srv-dot-flex5" class="dot"></span>
+        <span>flex5</span>
+      </button>
+    </div>
+
     <div class="agents-grid">
       <!-- Nokia 6.1 Battery Card -->
       <article class="card card-pad">
@@ -75,6 +90,7 @@
       <article class="card card-pad">
         <div class="card-head">
           <h2 class="card-title" data-i18n="sensorsTitle">Сенсоры и Сеть</h2>
+          <span id="sensors-server-pill" class="pill mono">all</span>
         </div>
         <div id="sensors-list" class="kv-list">
           <div class="empty-state">...</div>
@@ -94,9 +110,13 @@
       <!-- Quick Links Card -->
       <article class="card card-pad">
         <div class="card-head">
-          <h2 class="card-title" data-i18n="linksTitle">Сервисы сервера</h2>
+          <h2 class="card-title" data-i18n="linksTitle">Сервисы и панели</h2>
         </div>
         <div class="quick-links-grid">
+          <a href="/kiosk" class="quick-link-btn">
+            <span data-i18n="kioskLinkLabel">Сенсорный Киоск</span>
+            <span class="mono">/kiosk ↗</span>
+          </a>
           <a id="link-beszel" href="http://127.0.0.1:8090" target="_blank" rel="noopener noreferrer" class="quick-link-btn">
             <span>Beszel Hub</span>
             <span class="mono">:8090 ↗</span>
@@ -116,7 +136,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/>
         </svg>
-        <span data-i18n="navServer">Сервер</span>
+        <span data-i18n="navServer">Серверы</span>
       </a>
       <a href="/agents" class="bottom-tab" data-nav="agents">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -133,6 +153,6 @@
     </div>
   </nav>
 
-  <script type="module" src="/js/pages/agents.js?v=2"></script>
+  <script type="module" src="/js/pages/agents.js?v=3"></script>
 </body>
 </html>

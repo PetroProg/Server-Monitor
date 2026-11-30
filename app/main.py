@@ -1,9 +1,9 @@
-"""FastAPI entrypoint for the standalone mobile-first Server-Monitor PWA."""
+"""FastAPI entrypoint for the multi-server Server-Monitor PWA & Touch Kiosk."""
 
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -12,11 +12,14 @@ from app.schemas import (
     AgentsOverviewResponse,
     ContainersResponse,
     HealthResponse,
+    KioskSummaryResponse,
     NokiaBatteryPayload,
     ServerOverviewResponse,
+    SystemsResponse,
 )
 from app.services.agents import get_agents_overview, record_local_nokia_heartbeat
 from app.services.beszel import beszel_client
+from app.services.projects import get_kiosk_summary
 
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
@@ -28,7 +31,7 @@ WEB_DIR = BASE_DIR / "web"
 
 app = FastAPI(
     title="Server Monitor",
-    version="1.0.0",
+    version="1.1.0",
     docs_url=None,
     redoc_url=None,
 )
@@ -41,6 +44,7 @@ async def add_api_no_cache_headers(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
     return response
+
 
 if (WEB_DIR / "css").exists():
     app.mount("/css", StaticFiles(directory=str(WEB_DIR / "css")), name="css")
@@ -76,6 +80,11 @@ async def page_settings() -> HTMLResponse:
     return _serve_html("settings.html")
 
 
+@app.get("/kiosk", response_class=HTMLResponse)
+async def page_kiosk() -> HTMLResponse:
+    return _serve_html("kiosk.html")
+
+
 @app.get("/manifest.webmanifest")
 @app.get("/manifest.json")
 async def serve_manifest() -> FileResponse:
@@ -107,22 +116,38 @@ async def serve_favicon() -> FileResponse:
 @app.get("/api/health", response_model=HealthResponse)
 async def api_health() -> HealthResponse:
     beszel_ok = await beszel_client.check_health()
-    return HealthResponse(status="ok", beszel_online=beszel_ok, version="1.0.0")
+    return HealthResponse(status="ok", beszel_online=beszel_ok, version="1.1.0")
+
+
+@app.get("/api/systems", response_model=SystemsResponse)
+async def api_systems() -> SystemsResponse:
+    return await beszel_client.get_systems()
+
+
+@app.get("/api/kiosk/summary", response_model=KioskSummaryResponse)
+async def api_kiosk_summary() -> KioskSummaryResponse:
+    return await get_kiosk_summary()
 
 
 @app.get("/api/server/overview", response_model=ServerOverviewResponse)
-async def api_server_overview() -> ServerOverviewResponse:
-    return await beszel_client.get_server_overview()
+async def api_server_overview(
+    server: str = Query("petroprog", pattern=r"^[a-zA-Z0-9_-]{1,32}$"),
+) -> ServerOverviewResponse:
+    return await beszel_client.get_server_overview(server=server)
 
 
 @app.get("/api/server/containers", response_model=ContainersResponse)
-async def api_server_containers() -> ContainersResponse:
-    return await beszel_client.get_containers()
+async def api_server_containers(
+    server: str = Query("all", pattern=r"^[a-zA-Z0-9_-]{1,32}$"),
+) -> ContainersResponse:
+    return await beszel_client.get_containers(server=server)
 
 
 @app.get("/api/agents/overview", response_model=AgentsOverviewResponse)
-async def api_agents_overview() -> AgentsOverviewResponse:
-    return await get_agents_overview()
+async def api_agents_overview(
+    server: str = Query("all", pattern=r"^[a-zA-Z0-9_-]{1,32}$"),
+) -> AgentsOverviewResponse:
+    return await get_agents_overview(server=server)
 
 
 @app.post("/api/agents/nokia/battery")

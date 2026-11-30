@@ -26,14 +26,14 @@
     })();
   </script>
   <link rel="stylesheet" href="/css/themes.css?v=1">
-  <link rel="stylesheet" href="/css/app.css?v=1">
+  <link rel="stylesheet" href="/css/app.css?v=2">
 </head>
 <body>
 
   <header class="top-header">
     <div class="top-header-inner">
       <div class="brand-wrap">
-        <h1 class="brand-title" data-i18n="serverTitle">Сервер petroprog</h1>
+        <h1 id="page-server-title" class="brand-title" data-i18n="serverTitle">Кластер серверов</h1>
         <span id="beszel-badge" class="pill pill-live">
           <span class="dot pulse"></span>
           <span>Beszel Live</span>
@@ -42,7 +42,7 @@
       </div>
 
       <nav class="desktop-nav" aria-label="Main">
-        <a href="/server" data-nav="server" data-i18n="navServer">Сервер</a>
+        <a href="/server" data-nav="server" data-i18n="navServer">Серверы</a>
         <a href="/agents" data-nav="agents" data-i18n="navAgents">Агенты</a>
         <a href="/settings" data-nav="settings" data-i18n="navSettings">Настройки</a>
       </nav>
@@ -58,6 +58,24 @@
   </header>
 
   <main class="app-shell">
+    <!-- Persistent Multi-Server Switcher -->
+    <div id="server-switcher" class="server-switcher" role="tablist" aria-label="Server selector">
+      <button type="button" class="srv-tab active" data-server-pick="all">
+        <span data-i18n="serverAll">Все</span>
+      </button>
+      <button type="button" class="srv-tab" data-server-pick="petroprog">
+        <span id="srv-dot-petroprog" class="dot"></span>
+        <span>petroprog</span>
+      </button>
+      <button type="button" class="srv-tab" data-server-pick="flex5">
+        <span id="srv-dot-flex5" class="dot"></span>
+        <span>flex5</span>
+      </button>
+    </div>
+
+    <!-- Dual-Server Summary Strip (shown in 'all' cluster mode) -->
+    <section id="nodes-mini-strip" class="nodes-mini-grid" aria-label="Cluster nodes"></section>
+
     <!-- 2x2 Bento KPI Grid -->
     <section class="kpi-grid" aria-label="Server metrics">
       <article class="card kpi-card">
@@ -80,7 +98,7 @@
 
       <article class="card kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label" data-i18n="kpiDisk">SSD</span>
+          <span class="kpi-label" data-i18n="kpiDisk">SSD / NVMe</span>
           <span id="kpi-disk-sub" class="kpi-sub mono">--/--G</span>
         </div>
         <div id="kpi-disk-val" class="kpi-val mono">--%</div>
@@ -89,7 +107,7 @@
 
       <article class="card kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label" data-i18n="kpiPower">Питание</span>
+          <span class="kpi-label" data-i18n="kpiPower">Питание / Аптайм</span>
           <span id="kpi-power-sub" class="kpi-sub mono">--</span>
         </div>
         <div id="kpi-power-val" class="kpi-val mono">--</div>
@@ -118,7 +136,7 @@
       </div>
 
       <div id="search-box" class="search-box hidden">
-        <input id="container-search-input" type="search" class="search-input" data-i18n-ph="searchPlaceholder" placeholder="Поиск по имени или образу..." autocomplete="off" spellcheck="false">
+        <input id="container-search-input" type="search" class="search-input" data-i18n-ph="searchPlaceholder" placeholder="Поиск по имени, серверу или образу..." autocomplete="off" spellcheck="false">
       </div>
 
       <div class="ct-head">
@@ -139,7 +157,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/>
         </svg>
-        <span data-i18n="navServer">Сервер</span>
+        <span data-i18n="navServer">Серверы</span>
       </a>
       <a href="/agents" class="bottom-tab" data-nav="agents">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -156,6 +174,6 @@
     </div>
   </nav>
 
-  <script type="module" src="/js/pages/server.js?v=2"></script>
+  <script type="module" src="/js/pages/server.js?v=3"></script>
 </body>
 </html>
