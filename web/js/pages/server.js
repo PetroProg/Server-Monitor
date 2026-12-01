@@ -2,8 +2,8 @@
    Page 1: Multi-Server Overview & Read-Only Grouped Docker Containers Table
    ========================================================================== */
 
-import { loadServerFilter, loadSettings, saveServerFilter, t } from '../core/settings.js';
-import { escapeHtml, initShell, sparklineSvg } from '../core/shell.js';
+import { loadServerFilter, loadSettings, saveServerFilter, t } from '../core/settings.js?v=4';
+import { escapeHtml, initShell, sparklineSvg } from '../core/shell.js?v=4';
 
 const state = {
   server: loadServerFilter(),

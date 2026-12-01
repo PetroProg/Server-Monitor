@@ -12,8 +12,8 @@ import {
   saveSettings,
   t,
   THEME_PRESETS,
-} from '../core/settings.js';
-import { escapeHtml, sparklineSvg } from '../core/shell.js';
+} from '../core/settings.js?v=4';
+import { escapeHtml, sparklineSvg } from '../core/shell.js?v=4';
 
 const THEME_SHORT = {
   'obsidian-amber': 'Amber',
@@ -48,7 +48,6 @@ function formatRate(bps) {
 }
 
 function updateClock() {
-  if (document.hidden) return;
   const now = new Date();
   const { lang } = loadSettings();
   const locale = lang === 'en' ? 'en-GB' : 'ru-RU';
@@ -447,21 +446,32 @@ function renderAll() {
   }
 }
 
+function renderInitialSkeleton(message) {
+  if (state.data) return;
+  const srvRoot = document.getElementById('kiosk-servers-grid');
+  if (srvRoot) {
+    srvRoot.innerHTML = `<div class="kserver-card" style="grid-column:1/-1;align-items:center;justify-content:center;padding:2rem;text-align:center;color:var(--text-muted);font-weight:700;">${escapeHtml(
+      message
+    )}</div>`;
+  }
+}
+
 function scheduleNextPoll() {
   if (state.pollTimer) {
     clearTimeout(state.pollTimer);
     state.pollTimer = null;
   }
-  if (document.hidden) return;
 
   const { interval } = loadSettings();
-  const baseSec = interval > 0 ? interval : 10;
+  const activeBaseSec = interval > 0 ? interval : 10;
+  // In Wayland kiosk mode, DPMS may report document.hidden=true even after power-on;
+  // throttle to 60s when hidden instead of stopping timers completely.
+  const baseSec = !state.data ? 3 : document.hidden ? Math.max(activeBaseSec, 60) : activeBaseSec;
 
   let delayMs = baseSec * 1000;
   if (state.failures > 0) {
-    // Exponential backoff capped at 120s + small jitter
     const expSec = Math.min(120, baseSec * 2 ** Math.min(state.failures, 4));
-    const jitterMs = Math.floor(Math.random() * 1200);
+    const jitterMs = Math.floor(Math.random() * 1000);
     delayMs = expSec * 1000 + jitterMs;
     state.nextRetryAt = Date.now() + delayMs;
   } else {
@@ -470,13 +480,11 @@ function scheduleNextPoll() {
 
   state.pollTimer = setTimeout(() => {
     state.pollTimer = null;
-    if (!document.hidden) fetchKioskSummary();
+    fetchKioskSummary();
   }, delayMs);
 }
 
-async function fetchKioskSummary({ manual = false } = {}) {
-  if (document.hidden && !manual) return;
-
+async function fetchKioskSummary() {
   const refreshBtn = document.getElementById('kiosk-refresh-btn');
   if (refreshBtn) refreshBtn.classList.add('spinning');
 
@@ -485,10 +493,10 @@ async function fetchKioskSummary({ manual = false } = {}) {
   }
   const controller = new AbortController();
   state.abortCtrl = controller;
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 9000);
 
   try {
-    const resp = await fetch('/api/kiosk/summary', {
+    const resp = await fetch(`/api/kiosk/summary?_t=${Date.now()}`, {
       cache: 'no-store',
       signal: controller.signal,
     });
@@ -514,6 +522,9 @@ async function fetchKioskSummary({ manual = false } = {}) {
   } catch (err) {
     if (err?.name !== 'AbortError') {
       state.failures += 1;
+      if (!state.data) {
+        renderInitialSkeleton(`${t('noData')} (${t('kioskBackoffLabel')}...)`);
+      }
     }
   } finally {
     clearTimeout(timeoutId);
@@ -528,22 +539,12 @@ async function fetchKioskSummary({ manual = false } = {}) {
 
 function handleVisibilityOrWake() {
   if (document.hidden) {
-    // Power saving when Wayland kiosk display blanks/suspends
-    stopClock();
-    if (state.pollTimer) {
-      clearTimeout(state.pollTimer);
-      state.pollTimer = null;
-    }
-    if (state.abortCtrl) {
-      state.abortCtrl.abort();
-      state.abortCtrl = null;
-    }
+    scheduleNextPoll();
     return;
   }
-
   state.failures = 0;
   startClock();
-  fetchKioskSummary({ manual: true });
+  fetchKioskSummary();
 }
 
 function bindEvents() {
@@ -566,7 +567,7 @@ function bindEvents() {
 
   document.getElementById('kiosk-refresh-btn')?.addEventListener('click', () => {
     state.failures = 0;
-    fetchKioskSummary({ manual: true });
+    fetchKioskSummary();
   });
 
   document.getElementById('kiosk-lang-btn')?.addEventListener('click', () => {
@@ -596,6 +597,9 @@ function bindEvents() {
   window.addEventListener('focus', handleVisibilityOrWake);
   window.addEventListener('pageshow', handleVisibilityOrWake);
   window.addEventListener('online', handleVisibilityOrWake);
+  document.addEventListener('pointerdown', () => {
+    if (!state.data) fetchKioskSummary();
+  });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -603,12 +607,24 @@ document.addEventListener('DOMContentLoaded', () => {
   applyTheme(cfg.theme || 'obsidian-amber');
   applyI18n();
   syncHeaderControls();
+  renderInitialSkeleton('Загрузка телеметрии кластера...');
   bindEvents();
 
+  if ('caches' in window) {
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.map((k) => (k !== 'sm-shell-v1.2.0' ? caches.delete(k) : null)))
+      )
+      .catch(() => {});
+  }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 
   startClock();
-  fetchKioskSummary({ manual: true });
+  fetchKioskSummary();
 });

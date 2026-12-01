@@ -9,7 +9,7 @@ import {
   saveSettings,
   t,
   THEME_PRESETS,
-} from '../core/settings.js';
+} from '../core/settings.js?v=4';
 import {
   escapeHtml,
   hasInstallPrompt,
@@ -17,7 +17,7 @@ import {
   isStandalonePwa,
   showToast,
   triggerInstallPrompt,
-} from '../core/shell.js';
+} from '../core/shell.js?v=4';
 
 function renderThemes() {
   const root = document.getElementById('theme-grid');

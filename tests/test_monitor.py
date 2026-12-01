@@ -26,6 +26,8 @@ def test_pages_serve_html_200():
         resp = client.get(path)
         assert resp.status_code == 200
         assert "<!DOCTYPE html>" in resp.text
+        assert 'content="notranslate"' in resp.text
+        assert 'translate="no"' in resp.text
 
 
 def test_manifest_and_sw_routes():

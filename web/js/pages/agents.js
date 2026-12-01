@@ -2,8 +2,8 @@
    Page 2: Power, Nokia 6.1 Agent, Multi-Server Sensors, Network & Watchdogs
    ========================================================================== */
 
-import { loadServerFilter, loadSettings, saveServerFilter, t } from '../core/settings.js';
-import { escapeHtml, initShell, sparklineSvg } from '../core/shell.js';
+import { loadServerFilter, loadSettings, saveServerFilter, t } from '../core/settings.js?v=4';
+import { escapeHtml, initShell, sparklineSvg } from '../core/shell.js?v=4';
 
 let currentServer = loadServerFilter();
 let refreshTimer = null;

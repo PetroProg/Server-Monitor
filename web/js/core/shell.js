@@ -2,7 +2,7 @@
    Shared UI Shell: Safe HTML escaping, Navigation, Sparklines, PWA & Toasts
    ========================================================================== */
 
-import { applyI18n, applyTheme, loadSettings } from './settings.js';
+import { applyI18n, applyTheme, loadSettings } from './settings.js?v=4';
 
 let deferredInstallPrompt = null;
 
