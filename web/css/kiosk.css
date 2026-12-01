@@ -569,9 +569,9 @@ button:active {
 }
 
 .khost-tag {
-  padding: 0.22rem 0.58rem;
+  padding: 0.24rem 0.64rem;
   border-radius: 0.5rem;
-  font-size: 0.86rem;
+  font-size: 1.04rem;
   font-weight: 800;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -584,14 +584,14 @@ button:active {
 }
 
 .kproj-port {
-  font-size: 0.86rem;
+  font-size: 1.04rem;
   font-weight: 700;
   color: var(--text-muted);
 }
 
 .kproj-badge {
-  font-size: 0.8rem;
-  padding: 0.18rem 0.52rem;
+  font-size: 0.96rem;
+  padding: 0.2rem 0.56rem;
 }
 
 .kproj-foot {
@@ -606,15 +606,15 @@ button:active {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 0.55rem;
-  padding: 0.34rem 0.52rem;
+  padding: 0.36rem 0.54rem;
   display: flex;
   flex-direction: column;
-  gap: 0.06rem;
+  gap: 0.08rem;
   min-width: 0;
 }
 
 .kproj-stat-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -623,7 +623,7 @@ button:active {
 }
 
 .kproj-stat-val {
-  font-size: 1.05rem;
+  font-size: 1.16rem;
   font-weight: 800;
   color: var(--text);
   line-height: 1.15;
