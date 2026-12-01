@@ -238,7 +238,7 @@ function renderServersGrid(servers) {
               </div>
               <div class="kmetric-val mono">${online ? `${diskPct.toFixed(1)}%` : '—'}</div>
               <div class="kbar-track"><div class="kbar-fill ${diskBarCls}" style="width:${online ? Math.min(100, diskPct) : 0}%"></div></div>
-              <div class="kserver-foot mono" style="padding-top:0.2rem;font-size:0.72rem;">
+              <div class="kserver-net mono">
                 <span>↓ ${escapeHtml(formatRate(srv.network?.rx_bps))}</span>
                 <span>↑ ${escapeHtml(formatRate(srv.network?.tx_bps))}</span>
               </div>
@@ -288,12 +288,16 @@ function renderProjectsGrid(projects) {
       const hostClass = proj.host === 'flex5' ? 'host-flex5' : '';
       const migrationHint =
         proj.planned_host && proj.planned_host !== proj.host
-          ? `<span class="kpill mono" style="font-size:0.66rem;padding:0.12rem 0.42rem;">→ ${escapeHtml(proj.planned_host)}</span>`
+          ? `<span class="kpill kproj-badge mono">→ ${escapeHtml(proj.planned_host)}</span>`
           : '';
       const latencyBadge =
         proj.http_ok && proj.latency_ms != null
-          ? `<span class="kpill mono" style="font-size:0.66rem;padding:0.12rem 0.42rem;">${proj.latency_ms}ms</span>`
+          ? `<span class="kpill kproj-badge mono">${proj.latency_ms}ms</span>`
           : '';
+      const cpuVal = Number(proj.cpu_pct ?? 0);
+      const ramVal = Number(proj.memory_mb ?? 0);
+      const cpuHigh = cpuVal >= 50 ? 'is-high' : '';
+      const ramHigh = ramVal >= 1024 ? 'is-high' : '';
 
       return `
         <button type="button" class="kproject-card st-${escapeHtml(proj.status)}" data-project-id="${escapeHtml(proj.id)}">
@@ -311,13 +315,23 @@ function renderProjectsGrid(projects) {
           <div class="kproj-mid">
             <span class="khost-tag mono ${hostClass}">${escapeHtml(proj.host)}</span>
             ${migrationHint}
-            ${proj.port_hint ? `<span class="mono" style="font-size:0.72rem;color:var(--text-dim);">${escapeHtml(proj.port_hint)}</span>` : ''}
+            ${proj.port_hint ? `<span class="kproj-port mono">${escapeHtml(proj.port_hint)}</span>` : ''}
             ${latencyBadge}
           </div>
 
           <div class="kproj-foot mono">
-            <span>${proj.containers_running}/${proj.containers_total} ${escapeHtml(t('kioskContainersShort'))}</span>
-            <span>CPU ${Number(proj.cpu_pct ?? 0).toFixed(1)}% · ${escapeHtml(formatRamMb(proj.memory_mb))}</span>
+            <div class="kproj-stat">
+              <span class="kproj-stat-label">Docker</span>
+              <span class="kproj-stat-val">${proj.containers_running}/${proj.containers_total}</span>
+            </div>
+            <div class="kproj-stat">
+              <span class="kproj-stat-label">CPU</span>
+              <span class="kproj-stat-val ${cpuHigh}">${cpuVal.toFixed(1)}%</span>
+            </div>
+            <div class="kproj-stat">
+              <span class="kproj-stat-label">RAM</span>
+              <span class="kproj-stat-val ${ramHigh}">${escapeHtml(formatRamMb(ramVal))}</span>
+            </div>
           </div>
         </button>
       `;

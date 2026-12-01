@@ -296,7 +296,7 @@ button:active {
 
 .kiosk-section-title {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.98rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -304,9 +304,9 @@ button:active {
 }
 
 .kiosk-section-meta {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 700;
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 /* Row 1: Two Server Cards Side-by-Side */
@@ -319,13 +319,14 @@ button:active {
 .kserver-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 1.1rem;
-  padding: 0.95rem 1.15rem;
+  border-left: 4px solid var(--ok);
+  border-radius: 1rem;
+  padding: 0.9rem 1.1rem;
   box-shadow: var(--shadow-card);
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 0.7rem;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -335,6 +336,7 @@ button:active {
 }
 
 .kserver-card.is-offline {
+  border-left-color: var(--err);
   border-color: var(--err);
   background: linear-gradient(180deg, var(--err-soft), var(--surface) 55%);
 }
@@ -349,27 +351,35 @@ button:active {
 .kserver-title-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .kserver-name {
-  font-size: 1.35rem;
+  font-size: 1.55rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .kserver-specs {
-  margin-top: 0.18rem;
-  font-size: 0.8rem;
+  margin-top: 0.22rem;
+  font-size: 0.92rem;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .kserver-meta-pills {
   display: flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.kserver-meta-pills .kpill,
+.kserver-title-row .kpill {
+  font-size: 0.84rem;
+  padding: 0.28rem 0.68rem;
 }
 
 .kserver-metrics {
@@ -382,7 +392,7 @@ button:active {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 0.85rem;
-  padding: 0.65rem 0.8rem;
+  padding: 0.65rem 0.85rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -394,28 +404,28 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .kmetric-val {
-  font-size: 1.4rem;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
 .kmetric-val small {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-muted);
 }
 
 .kbar-track {
   width: 100%;
-  height: 0.42rem;
+  height: 0.52rem;
   border-radius: 9999px;
   background: var(--bg);
   overflow: hidden;
@@ -433,7 +443,7 @@ button:active {
 .kbar-fill.err { background: var(--err); }
 
 .kspark {
-  height: 1.5rem;
+  height: 1.45rem;
   width: 100%;
 }
 
@@ -443,14 +453,31 @@ button:active {
   display: block;
 }
 
+.kserver-net {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.15rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
 .kserver-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-top: 0.15rem;
-  font-size: 0.78rem;
+  padding-top: 0.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: var(--text-muted);
+}
+
+.kserver-foot strong {
+  color: var(--text);
+  font-weight: 800;
 }
 
 /* Row 2: 4x2 Real-Time Projects Grid */
@@ -463,21 +490,22 @@ button:active {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 
 .kproject-card {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
   border-radius: 1rem;
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem 0.85rem 1.05rem;
   box-shadow: var(--shadow-card);
   text-align: left;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.55rem;
-  min-height: 122px;
+  gap: 0.6rem;
+  min-height: 138px;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -487,11 +515,13 @@ button:active {
 }
 
 .kproject-card.st-down {
+  border-left-color: var(--err);
   border-color: var(--err);
-  background: linear-gradient(180deg, var(--err-soft), var(--surface) 65%);
+  background: linear-gradient(180deg, var(--err-soft), var(--surface) 60%);
 }
 
 .kproject-card.st-degraded {
+  border-left-color: var(--warn);
   border-color: var(--warn);
 }
 
@@ -499,19 +529,32 @@ button:active {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.55rem;
+}
+
+.kproj-head .kpill {
+  font-size: 0.84rem;
+  padding: 0.28rem 0.65rem;
+  flex-shrink: 0;
+}
+
+.kproj-head .kdot {
+  width: 0.65rem;
+  height: 0.65rem;
 }
 
 .kproj-name {
-  font-size: 1.05rem;
+  font-size: 1.32rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  line-height: 1.18;
   color: var(--text);
 }
 
 .kproj-role {
-  margin-top: 0.15rem;
-  font-size: 0.76rem;
+  margin-top: 0.22rem;
+  font-size: 0.92rem;
+  font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -521,15 +564,15 @@ button:active {
 .kproj-mid {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 
 .khost-tag {
-  padding: 0.16rem 0.5rem;
-  border-radius: 0.45rem;
-  font-size: 0.72rem;
-  font-weight: 700;
+  padding: 0.22rem 0.58rem;
+  border-radius: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 800;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
@@ -540,16 +583,57 @@ button:active {
   color: var(--accent);
 }
 
-.kproj-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.78rem;
+.kproj-port {
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--text-muted);
+}
+
+.kproj-badge {
+  font-size: 0.8rem;
+  padding: 0.18rem 0.52rem;
+}
+
+.kproj-foot {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.kproj-stat {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  padding: 0.34rem 0.52rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-width: 0;
+}
+
+.kproj-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  line-height: 1;
+}
+
+.kproj-stat-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kproj-stat-val.is-high {
+  color: var(--warn);
 }
 
 /* Containers Tab Layout */
