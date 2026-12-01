@@ -343,36 +343,52 @@ function renderContainersTab() {
   }
 
   if (!filtered.length) {
-    root.innerHTML = `<div class="kct-card" style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted);">${escapeHtml(
+    root.innerHTML = `<div class="kct-card kct-card-empty">${escapeHtml(
       srvNode?.online ? t('emptyContainers') : t('noData')
     )}</div>`;
     return;
   }
 
-  root.innerHTML = filtered
+  const severity = (c) => {
+    if (!c.is_running || c.health_label === 'unhealthy') return 0;
+    if (c.health_label === 'starting') return 1;
+    return 2;
+  };
+  const sorted = [...filtered].sort((a, b) => severity(a) - severity(b));
+
+  root.innerHTML = sorted
     .map((c) => {
-      const dotCls =
-        !c.is_running || c.health_label === 'unhealthy'
-          ? 'err'
-          : c.health_label === 'starting'
-            ? 'warn'
-            : 'pulse';
-      const pillCls =
-        !c.is_running || c.health_label === 'unhealthy' ? 'kpill-err' : 'kpill-ok';
+      const isErr = !c.is_running || c.health_label === 'unhealthy';
+      const isWarn = !isErr && c.health_label === 'starting';
+      const stateCls = isErr ? 'st-err' : isWarn ? 'st-warn' : '';
+      const dotCls = isErr ? 'err' : isWarn ? 'warn' : 'pulse';
+      const pillCls = isErr ? 'kpill-err' : isWarn ? 'kpill-warn' : 'kpill-ok';
+      const cpuVal = Number(c.cpu_pct) || 0;
+      const ramVal = Number(c.memory_mb) || 0;
+      const cpuHigh = cpuVal >= 50 ? 'is-high' : '';
+      const ramHigh = ramVal >= 1024 ? 'is-high' : '';
+      const statusLine = `${c.status || '—'}${c.ports ? ` · ${c.ports}` : ''}`;
+
       return `
-        <article class="kct-card">
-          <div class="kct-head">
+        <article class="kct-card ${stateCls}">
+          <div class="kct-main">
             <div class="kct-title">
-              <span class="kdot ${dotCls}"></span>
+              <span class="kdot kct-dot ${dotCls}"></span>
               <span class="mono">${escapeHtml(c.name)}</span>
             </div>
-            <span class="kpill ${pillCls} mono">${escapeHtml(c.health_label)}</span>
+            <div class="kct-status mono">${escapeHtml(statusLine)}</div>
+            <div class="kct-image mono">${escapeHtml(c.image || '—')}</div>
           </div>
-          <div class="kct-meta mono">${escapeHtml(c.image || '—')}</div>
-          <div class="kct-meta mono">${escapeHtml(c.status || '—')}${c.ports ? ` · ${escapeHtml(c.ports)}` : ''}</div>
-          <div class="kct-stats mono">
-            <span>CPU ${c.cpu_pct.toFixed(1)}%</span>
-            <span>RAM ${escapeHtml(formatRamMb(c.memory_mb))}</span>
+          <div class="kct-right">
+            <div class="kct-metric">
+              <span class="kct-metric-label">CPU</span>
+              <span class="kct-metric-val mono ${cpuHigh}">${cpuVal.toFixed(1)}%</span>
+            </div>
+            <div class="kct-metric">
+              <span class="kct-metric-label">RAM</span>
+              <span class="kct-metric-val mono ${ramHigh}">${escapeHtml(formatRamMb(ramVal))}</span>
+            </div>
+            <span class="kpill kct-pill ${pillCls} mono">${escapeHtml(c.health_label)}</span>
           </div>
         </article>
       `;
@@ -614,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.map((k) => (k !== 'sm-shell-v1.2.0' ? caches.delete(k) : null)))
+        Promise.all(keys.map((k) => (k !== 'sm-shell-v1.2.1' ? caches.delete(k) : null)))
       )
       .catch(() => {});
   }

@@ -577,10 +577,10 @@ button:active {
 }
 
 .kchip {
-  min-height: 2.65rem;
-  padding: 0.45rem 1rem;
+  min-height: 2.85rem;
+  padding: 0.5rem 1.15rem;
   border-radius: 9999px;
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 700;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -593,10 +593,16 @@ button:active {
   color: var(--accent-contrast);
 }
 
+.kiosk-ct-toolbar .kiosk-section-meta {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
 .kiosk-ct-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  align-content: start;
   overflow-y: auto;
   padding-bottom: 0.75rem;
 }
@@ -604,26 +610,53 @@ button:active {
 .kct-card {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
   border-radius: 0.9rem;
-  padding: 0.8rem 0.95rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.48rem;
+  padding: 0.78rem 1rem 0.78rem 1.05rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.95rem;
+  box-shadow: var(--shadow-card);
 }
 
-.kct-head {
+.kct-card.st-warn {
+  border-left-color: var(--warn);
+  border-color: var(--warn);
+}
+
+.kct-card.st-err {
+  border-left-color: var(--err);
+  border-color: var(--err);
+  background: linear-gradient(90deg, var(--err-soft), var(--surface) 48%);
+}
+
+.kct-card-empty {
+  grid-column: 1 / -1;
+  display: block;
+  text-align: center;
+  padding: 2rem;
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  border-left-color: var(--border);
+}
+
+.kct-main {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.26rem;
+  min-width: 0;
 }
 
 .kct-title {
   display: flex;
   align-items: center;
-  gap: 0.48rem;
-  font-size: 0.92rem;
-  font-weight: 700;
+  gap: 0.6rem;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--text);
   min-width: 0;
 }
 
@@ -633,20 +666,104 @@ button:active {
   text-overflow: ellipsis;
 }
 
-.kct-meta {
-  font-size: 0.74rem;
+.kct-dot {
+  width: 0.78rem;
+  height: 0.78rem;
+}
+
+.kct-status {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kct-image {
+  font-size: 0.84rem;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.kct-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.kct-metric {
+  min-width: 6.4rem;
+  padding: 0.42rem 0.68rem;
+  border-radius: 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.08rem;
+}
+
+.kct-metric-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  line-height: 1;
+}
+
+.kct-metric-val {
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.kct-metric-val.is-high {
+  color: var(--warn);
+}
+
+.kct-pill {
+  font-size: 0.84rem;
+  padding: 0.36rem 0.72rem;
+  min-width: 5.9rem;
+  justify-content: center;
+  text-transform: uppercase;
+}
+
+/* Modal container cards stay compact */
+.kiosk-modal-body .kct-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  padding: 0.75rem 0.95rem;
+}
+
+.kct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kiosk-modal-body .kct-title {
+  font-size: 1.05rem;
+}
+
 .kct-stats {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.8rem;
+  gap: 0.75rem;
+  font-size: 0.88rem;
   font-weight: 700;
+  color: var(--text-muted);
   padding-top: 0.35rem;
   border-top: 1px solid var(--border);
 }
@@ -712,7 +829,7 @@ button:active {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .kiosk-ct-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 
@@ -724,5 +841,13 @@ button:active {
   .kiosk-projects-grid,
   .kiosk-ct-grid {
     grid-template-columns: 1fr;
+  }
+  .kct-card {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .kct-right {
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }

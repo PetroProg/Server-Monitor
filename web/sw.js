@@ -5,7 +5,7 @@
  * - Static assets (CSS/JS/Icons): Stale-While-Revalidate
  */
 
-const CACHE_VERSION = 'v1.2.0';
+const CACHE_VERSION = 'v1.2.1';
 const SHELL_CACHE = `sm-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -16,7 +16,7 @@ const PRECACHE_URLS = [
   '/kiosk',
   '/css/themes.css?v=1',
   '/css/app.css?v=2',
-  '/css/kiosk.css?v=1',
+  '/css/kiosk.css?v=2',
   '/manifest.webmanifest',
   '/icons/favicon.svg',
   '/icons/icon-192.png',
