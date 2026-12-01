@@ -1,10 +1,12 @@
 """FastAPI entrypoint for the multi-server Server-Monitor PWA & Touch Kiosk."""
 
+import hashlib
 import logging
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
@@ -29,6 +31,21 @@ logging.basicConfig(
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = BASE_DIR / "web"
 
+
+def _compute_ui_version() -> str:
+    h = hashlib.sha256()
+    if WEB_DIR.exists():
+        for f in sorted(WEB_DIR.rglob("*")):
+            if f.is_file() and f.suffix in {".html", ".css", ".js"}:
+                h.update(f.relative_to(WEB_DIR).as_posix().encode("utf-8"))
+                h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+UI_VERSION = _compute_ui_version()
+_ASSET_VER_RE = re.compile(r'((?:href|src)="/(?:css|js)/[^"?]+)(?:\?v=[^"]*)?"')
+_SW_VER_RE = re.compile(r"const CACHE_VERSION = '[^']+';")
+
 app = FastAPI(
     title="Server Monitor",
     version="1.1.0",
@@ -44,8 +61,9 @@ async def add_api_no_cache_headers(request: Request, call_next):
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
+        response.headers["X-UI-Version"] = UI_VERSION
     elif path.startswith("/js/") or path.startswith("/css/"):
-        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 
@@ -61,9 +79,18 @@ def _serve_html(filename: str) -> HTMLResponse:
     target = WEB_DIR / filename
     if not target.exists():
         return HTMLResponse(f"<h1>{filename} not found</h1>", status_code=404)
+    html = target.read_text(encoding="utf-8")
+    meta_tag = f'<meta name="sm-ui-version" content="{UI_VERSION}">'
+    if 'name="sm-ui-version"' not in html and "<head>" in html:
+        html = html.replace("<head>", f"<head>\n  {meta_tag}", 1)
+    html = _ASSET_VER_RE.sub(rf'\1?v={UI_VERSION}"', html)
     return HTMLResponse(
-        content=target.read_text(encoding="utf-8"),
-        headers={"Cache-Control": "no-cache"},
+        content=html,
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "X-UI-Version": UI_VERSION,
+        },
     )
 
 
@@ -99,13 +126,23 @@ async def serve_manifest() -> FileResponse:
 
 
 @app.get("/sw.js")
-async def serve_sw() -> FileResponse:
-    return FileResponse(
-        path=str(WEB_DIR / "sw.js"),
+async def serve_sw() -> Response:
+    sw_path = WEB_DIR / "sw.js"
+    if not sw_path.exists():
+        return Response("Not found", status_code=404)
+    sw_src = _SW_VER_RE.sub(
+        f"const CACHE_VERSION = '{UI_VERSION}';",
+        sw_path.read_text(encoding="utf-8"),
+        count=1,
+    )
+    return Response(
+        content=sw_src,
         media_type="application/javascript",
         headers={
             "Service-Worker-Allowed": "/",
             "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "X-UI-Version": UI_VERSION,
         },
     )
 

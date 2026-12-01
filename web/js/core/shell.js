@@ -5,6 +5,70 @@
 import { applyI18n, applyTheme, loadSettings } from './settings.js?v=4';
 
 let deferredInstallPrompt = null;
+let loadedUiVersion =
+  document.querySelector('meta[name="sm-ui-version"]')?.getAttribute('content') || null;
+let isReloadingForUpdate = false;
+
+export async function clearCachesAndReload(targetVersion = '') {
+  if (isReloadingForUpdate) return;
+  const key = 'sm_ui_reloaded_v1';
+  const now = Date.now();
+  try {
+    const prev = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (prev && prev.ver === targetVersion && now - prev.ts < 30000) {
+      return;
+    }
+    sessionStorage.setItem(key, JSON.stringify({ ver: targetVersion, ts: now }));
+  } catch {
+    // ignore storage errors
+  }
+
+  isReloadingForUpdate = true;
+  try {
+    if ('caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((name) => caches.delete(name)));
+    }
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update().catch(() => {});
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+  window.location.reload();
+}
+
+export function checkUiVersion(serverVersion) {
+  if (!serverVersion) return false;
+  if (!loadedUiVersion) {
+    loadedUiVersion = serverVersion;
+    return false;
+  }
+  if (serverVersion !== loadedUiVersion) {
+    clearCachesAndReload(serverVersion);
+    return true;
+  }
+  return false;
+}
+
+export function setupAutoCacheReset() {
+  if (!('serviceWorker' in navigator)) return;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) {
+      clearCachesAndReload('sw-controller');
+    }
+  });
+
+  navigator.serviceWorker
+    .register('/sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      reg.update().catch(() => {});
+    })
+    .catch(() => {});
+}
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -82,14 +146,7 @@ export function initShell(activePage) {
     }
   });
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then((reg) => {
-        reg.update().catch(() => {});
-      })
-      .catch(() => {});
-  }
+  setupAutoCacheReset();
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();

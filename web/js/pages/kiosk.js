@@ -13,7 +13,12 @@ import {
   t,
   THEME_PRESETS,
 } from '../core/settings.js?v=4';
-import { escapeHtml, sparklineSvg } from '../core/shell.js?v=4';
+import {
+  checkUiVersion,
+  escapeHtml,
+  setupAutoCacheReset,
+  sparklineSvg,
+} from '../core/shell.js?v=5';
 
 const THEME_SHORT = {
   'obsidian-amber': 'Amber',
@@ -517,6 +522,7 @@ async function fetchKioskSummary() {
       signal: controller.signal,
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (checkUiVersion(resp.headers.get('X-UI-Version'))) return;
 
     const payload = await resp.json();
     state.data = payload;
@@ -583,6 +589,12 @@ function bindEvents() {
 
   document.getElementById('kiosk-refresh-btn')?.addEventListener('click', () => {
     state.failures = 0;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update().catch(() => {}))
+        .catch(() => {});
+    }
     fetchKioskSummary();
   });
 
@@ -626,20 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderInitialSkeleton('Загрузка телеметрии кластера...');
   bindEvents();
 
-  if ('caches' in window) {
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.map((k) => (k !== 'sm-shell-v1.2.1' ? caches.delete(k) : null)))
-      )
-      .catch(() => {});
-  }
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then((reg) => reg.update().catch(() => {}))
-      .catch(() => {});
-  }
+  setupAutoCacheReset();
 
   startClock();
   fetchKioskSummary();

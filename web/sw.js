@@ -88,7 +88,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Static Assets: Stale-While-Revalidate
+  // 3. CSS & JS Assets: Network-First so UI updates never stay stale in cache
+  if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(SHELL_CACHE);
+        try {
+          const netResp = await fetch(new Request(request, { cache: 'no-cache' }));
+          if (netResp && netResp.ok) {
+            cache.put(request, netResp.clone());
+          }
+          return netResp;
+        } catch {
+          return (await cache.match(request)) || new Response('', { status: 504 });
+        }
+      })()
+    );
+    return;
+  }
+
+  // 4. Other Static Assets (icons/manifest): Stale-While-Revalidate
   event.respondWith(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);

@@ -47,6 +47,16 @@ def test_api_responses_disable_http_caching():
         assert resp.status_code == 200
         assert "no-store" in resp.headers.get("cache-control", "")
         assert resp.headers.get("pragma") == "no-cache"
+        ui_ver = resp.headers.get("x-ui-version", "")
+        assert len(ui_ver) == 12
+
+        kiosk_html = client.get("/kiosk")
+        assert kiosk_html.status_code == 200
+        assert f'content="{ui_ver}"' in kiosk_html.text
+        assert f'/css/kiosk.css?v={ui_ver}' in kiosk_html.text
+
+        sw_resp = client.get("/sw.js")
+        assert f"const CACHE_VERSION = '{ui_ver}';" in sw_resp.text
 
 
 def test_no_restart_or_mutation_routes_exist():
