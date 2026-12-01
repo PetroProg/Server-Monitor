@@ -228,28 +228,24 @@ async def test_probe_url_cached_and_timeout():
     mock_resp.json.return_value = {"version": "0.6.1"}
 
     mock_client = AsyncMock()
+    mock_client.is_closed = False
     mock_client.get = AsyncMock(return_value=mock_resp)
-    mock_cm = AsyncMock()
-    mock_cm.__aenter__.return_value = mock_client
-    mock_cm.__aexit__.return_value = False
 
-    with patch("app.services.projects.httpx.AsyncClient", return_value=mock_cm) as mock_cls:
+    with patch("app.services.projects.httpx.AsyncClient", return_value=mock_client) as mock_cls:
         ok1, _, meta1 = await probe_url_cached("http://100.114.251.81:11434/api/version")
         ok2, _, meta2 = await probe_url_cached("http://100.114.251.81:11434/api/version")
         assert ok1 is True and ok2 is True
         assert meta1.get("version") == "0.6.1"
         assert meta2.get("version") == "0.6.1"
-        assert mock_cls.call_count == 1  # Second call served from in-memory TTL cache
+        assert mock_client.get.call_count == 1  # Second call served from in-memory TTL cache
 
     clear_probe_cache()
     # Timeout graceful handling
     mock_timeout_client = AsyncMock()
+    mock_timeout_client.is_closed = False
     mock_timeout_client.get = AsyncMock(side_effect=httpx.ConnectTimeout("timed out"))
-    mock_timeout_cm = AsyncMock()
-    mock_timeout_cm.__aenter__.return_value = mock_timeout_client
-    mock_timeout_cm.__aexit__.return_value = False
 
-    with patch("app.services.projects.httpx.AsyncClient", return_value=mock_timeout_cm):
+    with patch("app.services.projects.httpx.AsyncClient", return_value=mock_timeout_client):
         ok_to, lat_to, _ = await probe_url_cached("http://100.100.220.48:8080/health")
         assert ok_to is False
         assert lat_to is None

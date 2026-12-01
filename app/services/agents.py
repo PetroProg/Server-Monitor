@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timezone
 import logging
+import time
 from typing import Any, Dict, List, Optional
 import httpx
 
@@ -21,11 +22,15 @@ logger = logging.getLogger("server_monitor.agents")
 
 _local_nokia_override: Optional[Dict[str, Any]] = None
 _local_nokia_history: List[NokiaHistoryPoint] = []
+_nokia_http_client: Optional[httpx.AsyncClient] = None
+_nokia_cache_at: float = 0.0
+_nokia_cache_val: Optional[NokiaAgentInfo] = None
 
 
 def record_local_nokia_heartbeat(level: int, charging: bool) -> Dict[str, Any]:
     """Stores an incoming Nokia 6.1 heartbeat in memory for fallback display."""
-    global _local_nokia_override
+    global _local_nokia_override, _nokia_cache_at
+    _nokia_cache_at = 0.0
     now_iso = datetime.now(timezone.utc).isoformat()
     point = NokiaHistoryPoint(level=level, charging=charging, recorded_at=now_iso)
     _local_nokia_history.append(point)
@@ -42,6 +47,11 @@ def record_local_nokia_heartbeat(level: int, charging: bool) -> Dict[str, Any]:
 
 async def fetch_nokia_status() -> NokiaAgentInfo:
     """Fetches Nokia 6.1 battery status and history from news-ai with graceful fallback."""
+    global _nokia_http_client, _nokia_cache_at, _nokia_cache_val
+    now_mono = time.monotonic()
+    if _nokia_cache_val is not None and (now_mono - _nokia_cache_at) < 10.0:
+        return _nokia_cache_val
+
     base = settings.NEWS_AI_API_URL.rstrip("/")
     level: Optional[int] = None
     charging = False
@@ -50,44 +60,48 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
     history: List[NokiaHistoryPoint] = []
 
     try:
-        async with httpx.AsyncClient(timeout=settings.NEWS_AI_TIMEOUT_SECONDS) as client:
-            hist_resp, dev_resp = await asyncio.gather(
-                client.get(f"{base}/api/devices/nokia/battery/history"),
-                client.get(f"{base}/api/devices"),
-                return_exceptions=True,
+        if _nokia_http_client is None or _nokia_http_client.is_closed:
+            _nokia_http_client = httpx.AsyncClient(
+                timeout=settings.NEWS_AI_TIMEOUT_SECONDS,
+                limits=httpx.Limits(max_keepalive_connections=4, max_connections=8),
             )
+        hist_resp, dev_resp = await asyncio.gather(
+            _nokia_http_client.get(f"{base}/api/devices/nokia/battery/history"),
+            _nokia_http_client.get(f"{base}/api/devices"),
+            return_exceptions=True,
+        )
 
-            if not isinstance(hist_resp, Exception) and hist_resp.status_code == 200:
-                payload = hist_resp.json()
-                raw_pts = payload.get("points") or []
-                for pt in raw_pts[-24:]:
-                    if isinstance(pt, dict) and pt.get("level") is not None:
-                        history.append(
-                            NokiaHistoryPoint(
-                                level=int(pt["level"]),
-                                charging=bool(pt.get("charging", False)),
-                                recorded_at=str(pt.get("recorded_at") or pt.get("time") or ""),
-                            )
+        if not isinstance(hist_resp, Exception) and hist_resp.status_code == 200:
+            payload = hist_resp.json()
+            raw_pts = payload.get("points") or []
+            for pt in raw_pts[-24:]:
+                if isinstance(pt, dict) and pt.get("level") is not None:
+                    history.append(
+                        NokiaHistoryPoint(
+                            level=int(pt["level"]),
+                            charging=bool(pt.get("charging", False)),
+                            recorded_at=str(pt.get("recorded_at") or pt.get("time") or ""),
                         )
-                if history:
-                    latest = history[-1]
-                    level = latest.level
-                    charging = latest.charging
-                    updated_at = latest.recorded_at
-                    online = True
+                    )
+            if history:
+                latest = history[-1]
+                level = latest.level
+                charging = latest.charging
+                updated_at = latest.recorded_at
+                online = True
 
-            if not isinstance(dev_resp, Exception) and dev_resp.status_code == 200:
-                dev_data = dev_resp.json()
-                devs = dev_data.get("devices") if isinstance(dev_data, dict) else dev_data
-                if isinstance(devs, list):
-                    for d in devs:
-                        if isinstance(d, dict) and d.get("key_id") == "nokia_afk":
-                            if d.get("battery_level") is not None:
-                                level = int(d["battery_level"])
-                            charging = bool(d.get("battery_charging", charging))
-                            updated_at = d.get("battery_updated_at") or updated_at
-                            online = bool(d.get("is_online", online))
-                            break
+        if not isinstance(dev_resp, Exception) and dev_resp.status_code == 200:
+            dev_data = dev_resp.json()
+            devs = dev_data.get("devices") if isinstance(dev_data, dict) else dev_data
+            if isinstance(devs, list):
+                for d in devs:
+                    if isinstance(d, dict) and d.get("key_id") == "nokia_afk":
+                        if d.get("battery_level") is not None:
+                            level = int(d["battery_level"])
+                        charging = bool(d.get("battery_charging", charging))
+                        updated_at = d.get("battery_updated_at") or updated_at
+                        online = bool(d.get("is_online", online))
+                        break
     except Exception as exc:
         logger.debug("Could not reach news-ai for Nokia battery history: %s", exc)
 
@@ -101,7 +115,7 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
         if not history and _local_nokia_history:
             history = list(_local_nokia_history[-24:])
 
-    return NokiaAgentInfo(
+    res = NokiaAgentInfo(
         device="Nokia 6.1",
         online=online,
         battery_level=level,
@@ -109,6 +123,9 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
         updated_at=updated_at,
         history=history,
     )
+    _nokia_cache_val = res
+    _nokia_cache_at = time.monotonic()
+    return res
 
 
 async def get_agents_overview(server: str = "all") -> AgentsOverviewResponse:

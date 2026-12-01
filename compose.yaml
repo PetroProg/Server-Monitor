@@ -28,7 +28,7 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 96M
+          memory: 192M
     # INVARIANT: server-monitor must NOT mount /var/run/docker.sock.
     # Docker metrics come only from beszel-agent -> beszel hub API.
 

@@ -192,6 +192,28 @@ class BeszelClient:
         self._token: Optional[str] = None
         self._token_expires_at: float = 0.0
         self._system_id: Optional[str] = None
+        self._http_client: Optional[httpx.AsyncClient] = None
+        self._cache_lock: Optional[asyncio.Lock] = None
+        self._cached_bundle_at: float = 0.0
+        self._cached_bundle_val: Optional[Tuple[SystemsResponse, List[ContainerItem]]] = None
+
+    def _get_lock(self) -> asyncio.Lock:
+        if self._cache_lock is None:
+            self._cache_lock = asyncio.Lock()
+        return self._cache_lock
+
+    def clear_cache(self) -> None:
+        self._cached_bundle_at = 0.0
+        self._cached_bundle_val = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        timeout = max(4.0, float(settings.BESZEL_TIMEOUT_SECONDS or 5.0))
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.AsyncClient(
+                timeout=timeout,
+                limits=httpx.Limits(max_keepalive_connections=8, max_connections=16),
+            )
+        return self._http_client
 
     def _base_url(self) -> str:
         return settings.BESZEL_URL.rstrip("/")
@@ -241,28 +263,22 @@ class BeszelClient:
 
     async def check_health(self) -> bool:
         try:
-            async with httpx.AsyncClient(timeout=settings.BESZEL_TIMEOUT_SECONDS) as client:
-                resp = await client.get(f"{self._base_url()}/api/health")
-                return 200 <= resp.status_code < 400
+            client = self._get_client()
+            resp = await client.get(f"{self._base_url()}/api/health")
+            return 200 <= resp.status_code < 400
         except Exception:
             return False
 
     async def fetch_systems_records(self, client: Optional[httpx.AsyncClient] = None) -> Optional[List[Dict[str, Any]]]:
         """Fetches all registered system records from Beszel Hub."""
         try:
-            if client is not None:
-                resp = await self._authed_get(client, "/api/collections/systems/records", params={"perPage": 50})
-                if not resp or resp.status_code != 200:
-                    return None
-                return resp.json().get("items", [])
-
-            async with httpx.AsyncClient(timeout=settings.BESZEL_TIMEOUT_SECONDS) as own_client:
-                resp = await self._authed_get(own_client, "/api/collections/systems/records", params={"perPage": 50})
-                if not resp or resp.status_code != 200:
-                    return None
-                return resp.json().get("items", [])
+            active_client = client or self._get_client()
+            resp = await self._authed_get(active_client, "/api/collections/systems/records", params={"perPage": 50})
+            if not resp or resp.status_code != 200:
+                return None
+            return resp.json().get("items", [])
         except Exception as exc:
-            logger.warning("Failed to fetch Beszel systems list: %s", exc)
+            logger.warning("Failed to fetch Beszel systems list: %s", type(exc).__name__)
             return None
 
     async def _fetch_stats_for_system(self, client: httpx.AsyncClient, sys_id: str) -> List[Dict[str, Any]]:
@@ -284,28 +300,28 @@ class BeszelClient:
     async def fetch_all_system_bundles(self) -> Optional[List[Dict[str, Any]]]:
         """Fetches all Beszel systems + their latest stats concurrently with partial-failure resilience."""
         try:
-            async with httpx.AsyncClient(timeout=settings.BESZEL_TIMEOUT_SECONDS) as client:
-                systems = await self.fetch_systems_records(client)
-                if systems is None:
-                    return None
+            client = self._get_client()
+            systems = await self.fetch_systems_records(client)
+            if systems is None:
+                return None
 
-                async def _load_one(sys_item: Dict[str, Any]) -> Dict[str, Any]:
-                    sid = str(sys_item.get("id") or "")
-                    if sys_item.get("status") != "up" or not sid:
-                        return {"system": sys_item, "records": []}
-                    recs = await self._fetch_stats_for_system(client, sid)
-                    return {"system": sys_item, "records": recs}
+            async def _load_one(sys_item: Dict[str, Any]) -> Dict[str, Any]:
+                sid = str(sys_item.get("id") or "")
+                if sys_item.get("status") != "up" or not sid:
+                    return {"system": sys_item, "records": []}
+                recs = await self._fetch_stats_for_system(client, sid)
+                return {"system": sys_item, "records": recs}
 
-                bundles = await asyncio.gather(*(_load_one(s) for s in systems), return_exceptions=True)
-                result: List[Dict[str, Any]] = []
-                for idx, b in enumerate(bundles):
-                    if isinstance(b, Exception):
-                        result.append({"system": systems[idx], "records": []})
-                    else:
-                        result.append(b)
-                return result
+            bundles = await asyncio.gather(*(_load_one(s) for s in systems), return_exceptions=True)
+            result: List[Dict[str, Any]] = []
+            for idx, b in enumerate(bundles):
+                if isinstance(b, Exception):
+                    result.append({"system": systems[idx], "records": []})
+                else:
+                    result.append(b)
+            return result
         except Exception as exc:
-            logger.warning("Failed to fetch multi-system bundles from Beszel: %s", exc)
+            logger.warning("Failed to fetch multi-system bundles from Beszel: %s", type(exc).__name__)
             return None
 
     async def _resolve_system_id(self, client: httpx.AsyncClient, target_key: str = "petroprog") -> Optional[str]:
@@ -322,35 +338,35 @@ class BeszelClient:
     async def fetch_system_bundle(self, server: str = "petroprog") -> Optional[Dict[str, Any]]:
         """Fetches a single system record + last 20 system_stats records from Beszel."""
         try:
-            async with httpx.AsyncClient(timeout=settings.BESZEL_TIMEOUT_SECONDS) as client:
-                sys_id = await self._resolve_system_id(client, server)
-                if not sys_id:
-                    return None
+            client = self._get_client()
+            sys_id = await self._resolve_system_id(client, server)
+            if not sys_id:
+                return None
 
-                sys_resp = await self._authed_get(client, f"/api/collections/systems/records/{sys_id}")
-                if not sys_resp or sys_resp.status_code != 200:
-                    return None
+            sys_resp = await self._authed_get(client, f"/api/collections/systems/records/{sys_id}")
+            if not sys_resp or sys_resp.status_code != 200:
+                return None
 
-                records = await self._fetch_stats_for_system(client, sys_id)
-                return {"system": sys_resp.json(), "records": records}
+            records = await self._fetch_stats_for_system(client, sys_id)
+            return {"system": sys_resp.json(), "records": records}
         except Exception as exc:
-            logger.warning("Failed to fetch Beszel system bundle (%s): %s", server, exc)
+            logger.warning("Failed to fetch Beszel system bundle (%s): %s", server, type(exc).__name__)
             return None
 
     async def fetch_container_records(self) -> Optional[List[Dict[str, Any]]]:
         """Fetches container records across all systems from Beszel."""
         try:
-            async with httpx.AsyncClient(timeout=settings.BESZEL_TIMEOUT_SECONDS) as client:
-                resp = await self._authed_get(
-                    client,
-                    "/api/collections/containers/records",
-                    params={"perPage": 200, "sort": "-updated"},
-                )
-                if not resp or resp.status_code != 200:
-                    return None
-                return resp.json().get("items", [])
+            client = self._get_client()
+            resp = await self._authed_get(
+                client,
+                "/api/collections/containers/records",
+                params={"perPage": 200, "sort": "-updated"},
+            )
+            if not resp or resp.status_code != 200:
+                return None
+            return resp.json().get("items", [])
         except Exception as exc:
-            logger.warning("Failed to fetch Beszel container records: %s", exc)
+            logger.warning("Failed to fetch Beszel container records: %s", type(exc).__name__)
             return None
 
     def build_system_node(
@@ -573,61 +589,78 @@ class BeszelClient:
         )
 
     async def get_systems_and_containers(self) -> Tuple[SystemsResponse, List[ContainerItem]]:
-        """Fetches all registered servers + containers in parallel, always guaranteeing petroprog & flex5."""
-        now_str = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
-        bundles, raw_containers = await asyncio.gather(
-            self.fetch_all_system_bundles(),
-            self.fetch_container_records(),
-        )
+        """Fetches all registered servers + containers with 3.5s coalesced cache & fallback."""
+        now_mono = time.monotonic()
+        if self._cached_bundle_val is not None and (now_mono - self._cached_bundle_at) < 3.5:
+            return self._cached_bundle_val
 
-        beszel_ok = bundles is not None
-        sys_map: Dict[str, Tuple[str, str, bool]] = {"_default": ("petroprog", "petroprog", True)}
-        bundles_by_key: Dict[str, Dict[str, Any]] = {}
+        async with self._get_lock():
+            now_mono = time.monotonic()
+            if self._cached_bundle_val is not None and (now_mono - self._cached_bundle_at) < 3.5:
+                return self._cached_bundle_val
 
-        for b in bundles or []:
-            sys_rec = b.get("system") or {}
-            sid = str(sys_rec.get("id") or "")
-            key = normalize_server_key(sys_rec)
-            disp = KNOWN_SERVERS.get(key, {}).get("display_name") or str(sys_rec.get("name") or key)
-            is_up = str(sys_rec.get("status") or "").lower() == "up"
-            if sid:
-                sys_map[sid] = (key, disp, is_up)
-            prev = bundles_by_key.get(key)
-            if not prev or is_up:
-                bundles_by_key[key] = b
+            now_str = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+            bundles, raw_containers = await asyncio.gather(
+                self.fetch_all_system_bundles(),
+                self.fetch_container_records(),
+            )
 
-        all_containers = (
-            self._parse_containers_with_systems(raw_containers or [], sys_map)
-            if raw_containers is not None
-            else []
-        )
-        ct_by_server: Dict[str, List[ContainerItem]] = {}
-        for c in all_containers:
-            ct_by_server.setdefault(c.server, []).append(c)
+            # Graceful fallback to recent valid snapshot (<45s) on transient Celeron CPU spike
+            if bundles is None and self._cached_bundle_val is not None and (now_mono - self._cached_bundle_at) < 45.0:
+                return self._cached_bundle_val
 
-        ordered_keys = ["petroprog", "flex5"]
-        for extra_k in bundles_by_key:
-            if extra_k not in ordered_keys:
-                ordered_keys.append(extra_k)
+            beszel_ok = bundles is not None
+            sys_map: Dict[str, Tuple[str, str, bool]] = {"_default": ("petroprog", "petroprog", True)}
+            bundles_by_key: Dict[str, Dict[str, Any]] = {}
 
-        nodes: List[SystemNode] = []
-        for k in ordered_keys:
-            if k in bundles_by_key:
-                nodes.append(self.build_system_node(bundles_by_key[k], ct_by_server.get(k, [])))
-            else:
-                nodes.append(_offline_system_node(k))
+            for b in bundles or []:
+                sys_rec = b.get("system") or {}
+                sid = str(sys_rec.get("id") or "")
+                key = normalize_server_key(sys_rec)
+                disp = KNOWN_SERVERS.get(key, {}).get("display_name") or str(sys_rec.get("name") or key)
+                is_up = str(sys_rec.get("status") or "").lower() == "up"
+                if sid:
+                    sys_map[sid] = (key, disp, is_up)
+                prev = bundles_by_key.get(key)
+                if not prev or is_up:
+                    bundles_by_key[key] = b
 
-        nodes_online = sum(1 for n in nodes if n.online)
-        return (
-            SystemsResponse(
-                beszel_online=beszel_ok,
-                nodes_online=nodes_online,
-                nodes_total=len(nodes),
-                systems=nodes,
-                updated_at=now_str,
-            ),
-            all_containers,
-        )
+            all_containers = (
+                self._parse_containers_with_systems(raw_containers or [], sys_map)
+                if raw_containers is not None
+                else []
+            )
+            ct_by_server: Dict[str, List[ContainerItem]] = {}
+            for c in all_containers:
+                ct_by_server.setdefault(c.server, []).append(c)
+
+            ordered_keys = ["petroprog", "flex5"]
+            for extra_k in bundles_by_key:
+                if extra_k not in ordered_keys:
+                    ordered_keys.append(extra_k)
+
+            nodes: List[SystemNode] = []
+            for k in ordered_keys:
+                if k in bundles_by_key:
+                    nodes.append(self.build_system_node(bundles_by_key[k], ct_by_server.get(k, [])))
+                else:
+                    nodes.append(_offline_system_node(k))
+
+            nodes_online = sum(1 for n in nodes if n.online)
+            result = (
+                SystemsResponse(
+                    beszel_online=beszel_ok,
+                    nodes_online=nodes_online,
+                    nodes_total=len(nodes),
+                    systems=nodes,
+                    updated_at=now_str,
+                ),
+                all_containers,
+            )
+            if beszel_ok:
+                self._cached_bundle_val = result
+                self._cached_bundle_at = time.monotonic()
+            return result
 
     async def get_systems(self) -> SystemsResponse:
         systems_resp, _ = await self.get_systems_and_containers()

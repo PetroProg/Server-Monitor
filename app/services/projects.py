@@ -136,11 +136,15 @@ DEFAULT_PROJECTS_CATALOG: List[Dict[str, Any]] = [
 
 # In-memory cache: url -> (expires_monotonic, ok, latency_ms, payload_snippet)
 _probe_cache: Dict[str, Tuple[float, bool, Optional[int], Dict[str, Any]]] = {}
+_probe_http_client: Optional[httpx.AsyncClient] = None
 
 
 def clear_probe_cache() -> None:
     """Clears the in-memory health-check cache (useful for deterministic tests)."""
+    global _probe_http_client
     _probe_cache.clear()
+    _probe_http_client = None
+    beszel_client.clear_cache()
 
 
 def _allowed_hostnames() -> set[str]:
@@ -250,17 +254,23 @@ async def probe_url_cached(url: str) -> Tuple[bool, Optional[int], Dict[str, Any
     meta: Dict[str, Any] = {}
 
     try:
-        async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
-            resp = await client.get(url)
-            latency_ms = int(round((time.monotonic() - start) * 1000))
-            ok = 200 <= resp.status_code < 400
-            if ok and "application/json" in (resp.headers.get("content-type") or ""):
-                try:
-                    data = resp.json()
-                    if isinstance(data, dict):
-                        meta = {k: data[k] for k in ("version", "status") if k in data}
-                except Exception:
-                    pass
+        global _probe_http_client
+        if _probe_http_client is None or _probe_http_client.is_closed:
+            _probe_http_client = httpx.AsyncClient(
+                timeout=timeout_sec,
+                follow_redirects=False,
+                limits=httpx.Limits(max_keepalive_connections=8, max_connections=16),
+            )
+        resp = await _probe_http_client.get(url, timeout=timeout_sec)
+        latency_ms = int(round((time.monotonic() - start) * 1000))
+        ok = 200 <= resp.status_code < 400
+        if ok and "application/json" in (resp.headers.get("content-type") or ""):
+            try:
+                data = resp.json()
+                if isinstance(data, dict):
+                    meta = {k: data[k] for k in ("version", "status") if k in data}
+            except Exception:
+                pass
     except Exception as exc:
         logger.debug("Health probe failed for %s: %s", url, exc)
 
