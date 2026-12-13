@@ -247,7 +247,7 @@ class KioskClusterSummary(BaseModel):
     nodes_total: int = 2
     status_label: str = "0/2 OFFLINE"
     projects_online: int = 0
-    projects_total: int = 8
+    projects_total: int = 9
     containers_running: int = 0
     containers_total: int = 0
 

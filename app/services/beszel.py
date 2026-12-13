@@ -140,6 +140,7 @@ def classify_container_stack(name: str) -> Tuple[str, str, str]:
             "films-list",
             "recipe_app",
             "recipe-app",
+            "gym-notes",
             "tg_ai_bot",
             "telegram-ai-bot",
             "server-monitor",

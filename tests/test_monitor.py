@@ -70,6 +70,7 @@ def test_classify_container_stack():
     assert classify_container_stack("jellyfin-audio")[0] == "media_apps"
     assert classify_container_stack("tech-trainer")[0] == "media_apps"
     assert classify_container_stack("films-list")[0] == "media_apps"
+    assert classify_container_stack("gym-notes")[0] == "media_apps"
     assert classify_container_stack("custom-svc")[0] == "other"
 
 
@@ -289,6 +290,7 @@ def test_kiosk_summary_and_systems_endpoints():
         {"id": "1", "name": "server-monitor", "image": "sm", "status": "Up 10m", "system": "sys_p", "updated": 1000, "health": 2, "cpu": 0.5, "memory": 48.0},
         {"id": "2", "name": "beszel", "image": "henrygd/beszel:0.21.0", "status": "Up 10m", "system": "sys_p", "updated": 1000, "health": 0, "cpu": 0.3, "memory": 25.0},
         {"id": "3", "name": "tg_ai_bot", "image": "tg-bot", "status": "Up 2d", "system": "sys_p", "updated": 1000, "health": 0, "cpu": 0.1, "memory": 32.0},
+        {"id": "4", "name": "gym-notes", "image": "gym-notes-gym-notes", "status": "Up 10m (healthy)", "system": "sys_f", "updated": 1000, "health": 2, "cpu": 0.0, "memory": 8.0},
     ]
 
     with patch("app.services.beszel.beszel_client.fetch_all_system_bundles", new=AsyncMock(return_value=bundles)), \
@@ -307,10 +309,13 @@ def test_kiosk_summary_and_systems_endpoints():
         kbody = kiosk_resp.json()
         assert kbody["cluster"]["status_label"] == "1/2 ONLINE"
         assert [s["key"] for s in kbody["servers"]] == ["flex5", "petroprog"]
-        assert len(kbody["projects"]) == 8
+        assert len(kbody["projects"]) == 9
         proj_by_id = {p["id"]: p for p in kbody["projects"]}
         assert proj_by_id["server-monitor"]["status"] == "healthy"
         assert proj_by_id["telegram-ai-bot"]["status"] == "running"
+        assert proj_by_id["gym-notes"]["host"] == "flex5"
+        assert proj_by_id["gym-notes"]["status"] == "down"  # flex5 node is down in this fixture
+        assert proj_by_id["gym-notes"]["port_hint"] == ":11443"
         assert kbody["workstation"]["online"] is True
 
 

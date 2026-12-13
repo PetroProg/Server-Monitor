@@ -150,7 +150,7 @@ function renderTopStatus(data) {
 
   const projMeta = document.getElementById('kiosk-projects-summary');
   if (projMeta) {
-    projMeta.textContent = `${cluster.projects_online ?? 0}/${cluster.projects_total ?? 8} UP`;
+    projMeta.textContent = `${cluster.projects_online ?? 0}/${cluster.projects_total ?? 9} UP`;
   }
 
   for (const srvKey of ['flex5', 'petroprog']) {

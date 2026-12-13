@@ -100,6 +100,17 @@ DEFAULT_PROJECTS_CATALOG: List[Dict[str, Any]] = [
         "port_hint": ":9443",
     },
     {
+        "id": "gym-notes",
+        "name": "Gym-Notes",
+        "role_ru": "Дневник тренировок (PWA)",
+        "role_en": "Workout Tracker (PWA)",
+        "default_host": "flex5",
+        "planned_host": "flex5",
+        "containers": ["gym-notes"],
+        "health_url": "",
+        "port_hint": ":11443",
+    },
+    {
         "id": "telegram-ai-bot",
         "name": "Telegram-AI-Bot",
         "role_ru": "Telegram AI-ассистент",
@@ -308,7 +319,7 @@ async def evaluate_projects_and_workstation(
     systems: List[SystemNode],
     all_containers: List[ContainerItem],
 ) -> Tuple[List[ProjectHealthItem], WorkstationStatus]:
-    """Evaluates all 8 portfolio projects + DESKTOP-NA86L48 concurrently."""
+    """Evaluates all portfolio projects + DESKTOP-NA86L48 concurrently."""
     catalog = load_projects_catalog()
     desktop_url = (settings.DESKTOP_OLLAMA_URL or "").strip()
 
