@@ -60,18 +60,21 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
     history: List[NokiaHistoryPoint] = []
 
     try:
-        if _nokia_http_client is None or _nokia_http_client.is_closed:
-            _nokia_http_client = httpx.AsyncClient(
-                timeout=settings.NEWS_AI_TIMEOUT_SECONDS,
-                limits=httpx.Limits(max_keepalive_connections=4, max_connections=8),
+        hist_resp: Any = None
+        dev_resp: Any = None
+        if base:
+            if _nokia_http_client is None or _nokia_http_client.is_closed:
+                _nokia_http_client = httpx.AsyncClient(
+                    timeout=settings.NEWS_AI_TIMEOUT_SECONDS,
+                    limits=httpx.Limits(max_keepalive_connections=4, max_connections=8),
+                )
+            hist_resp, dev_resp = await asyncio.gather(
+                _nokia_http_client.get(f"{base}/api/devices/nokia/battery/history"),
+                _nokia_http_client.get(f"{base}/api/devices"),
+                return_exceptions=True,
             )
-        hist_resp, dev_resp = await asyncio.gather(
-            _nokia_http_client.get(f"{base}/api/devices/nokia/battery/history"),
-            _nokia_http_client.get(f"{base}/api/devices"),
-            return_exceptions=True,
-        )
 
-        if not isinstance(hist_resp, Exception) and hist_resp.status_code == 200:
+        if hist_resp is not None and not isinstance(hist_resp, Exception) and hist_resp.status_code == 200:
             payload = hist_resp.json()
             raw_pts = payload.get("points") or []
             for pt in raw_pts[-24:]:
@@ -90,7 +93,7 @@ async def fetch_nokia_status() -> NokiaAgentInfo:
                 updated_at = latest.recorded_at
                 online = True
 
-        if not isinstance(dev_resp, Exception) and dev_resp.status_code == 200:
+        if dev_resp is not None and not isinstance(dev_resp, Exception) and dev_resp.status_code == 200:
             dev_data = dev_resp.json()
             devs = dev_data.get("devices") if isinstance(dev_data, dict) else dev_data
             if isinstance(devs, list):

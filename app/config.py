@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     BESZEL_TIMEOUT_SECONDS: float = 3.0
 
     # News-AI companion API for Nokia 6.1 battery history
-    NEWS_AI_API_URL: str = "http://news_ai_app:8000"
+    NEWS_AI_API_URL: str = "https://flex5.tail703e6c.ts.net:8444"
     NEWS_AI_TIMEOUT_SECONDS: float = 4.0
 
     # Project health-check catalog (strict anti-SSRF allowlist + short timeouts + TTL cache)
@@ -35,7 +35,7 @@ class Settings(BaseSettings):
         "100.107.4.120,100.100.220.48,100.114.251.81,"
         "192.168.178.65,192.168.178.55,"
         "petroprog.tail703e6c.ts.net,flex5.tail703e6c.ts.net,desktop-na86l48.tail703e6c.ts.net,"
-        "beszel,server-monitor,news_ai_app,vpn-controler"
+        "beszel,server-monitor,vpn-controler"
     )
     PROJECTS_CATALOG_JSON: str = ""
     DESKTOP_OLLAMA_URL: str = "http://100.114.251.81:11434/api/version"

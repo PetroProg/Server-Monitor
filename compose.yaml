@@ -15,7 +15,6 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - default
-      - news-ai_default
     depends_on:
       - beszel
     healthcheck:
@@ -67,5 +66,3 @@ services:
 networks:
   default:
     driver: bridge
-  news-ai_default:
-    external: true

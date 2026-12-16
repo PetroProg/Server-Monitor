@@ -54,7 +54,7 @@ DEFAULT_PROJECTS_CATALOG: List[Dict[str, Any]] = [
         "name": "news-ai",
         "role_ru": "AI-агрегатор и дайджест",
         "role_en": "AI News & Digest",
-        "default_host": "petroprog",
+        "default_host": "flex5",
         "planned_host": "flex5",
         "containers": [
             "news_ai_app",
@@ -63,7 +63,7 @@ DEFAULT_PROJECTS_CATALOG: List[Dict[str, Any]] = [
             "news_ai_ollama",
             "news_ai_rss_bridge",
         ],
-        "health_url": "http://news_ai_app:8000/api/stats",
+        "health_url": "https://flex5.tail703e6c.ts.net:8444/api/stats",
         "port_hint": ":8444",
     },
     {

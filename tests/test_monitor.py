@@ -208,7 +208,8 @@ def test_ssrf_allowlist_validation():
     assert is_allowed_healthcheck_url("http://100.107.4.120:3053/") is True
     assert is_allowed_healthcheck_url("http://100.114.251.81:11434/api/version") is True
     assert is_allowed_healthcheck_url("https://flex5.tail703e6c.ts.net:8443/") is True
-    assert is_allowed_healthcheck_url("http://news_ai_app:8000/api/stats") is True
+    assert is_allowed_healthcheck_url("https://flex5.tail703e6c.ts.net:8444/api/stats") is True
+    assert is_allowed_healthcheck_url("http://news_ai_app:8000/api/stats") is False
     assert is_allowed_healthcheck_url("http://192.168.178.55:8080/health") is True
 
     # Blocked SSRF / external / cloud metadata / bad schemes / credentials
