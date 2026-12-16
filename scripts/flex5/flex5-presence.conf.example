@@ -1,5 +1,4 @@
-# Copy to /etc/flex5-presence.conf on flex5 and fill in your local/Tailscale IPs
-PHONE_IP=192.168.1.50
+# Copy to /etc/flex5-presence.conf on flex5 and fill in your main PC IP (LAN or Tailscale)
 PC_IP=100.64.0.10
 ABSENCE_GRACE_SEC=300
 NIGHT_START=21:15

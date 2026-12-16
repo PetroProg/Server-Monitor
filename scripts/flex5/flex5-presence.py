@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Controls Sway eDP-1 DPMS power, backlight, Wayland wake repaint, and Sway hang recovery."""
+"""Controls Sway eDP-1 DPMS power, backlight, Wayland wake repaint, and Chrome/Sway freeze recovery."""
 from __future__ import annotations
 
 import glob
+import ipaddress
 import json
 import os
 import signal
@@ -49,10 +50,13 @@ def is_host_present(ip: str) -> bool:
     if not ip:
         return False
     try:
-        # 3 ICMP probes (0.3s apart, 1s timeout): reliable even if 1st packet wakes Wi-Fi sleep,
-        # without false positives from stale ARP DELAY/PROBE transitions.
+        normalized_ip = str(ipaddress.ip_address(ip.strip()))
+    except ValueError:
+        log(f"Ignoring invalid IP address in config: {ip!r}")
+        return False
+    try:
         ping = subprocess.run(
-            ["ping", "-c", "3", "-i", "0.3", "-W", "1", "-q", ip],
+            ["ping", "-c", "3", "-i", "0.3", "-W", "1", "-q", "--", normalized_ip],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=4,
@@ -84,7 +88,6 @@ def find_live_sway() -> tuple[str | None, int | None]:
                     continue
             except OSError:
                 pass
-        # Remove leftover socket from an older crashed/restarted Sway instance
         try:
             sock_path.unlink(missing_ok=True)
         except OSError:
@@ -93,8 +96,15 @@ def find_live_sway() -> tuple[str | None, int | None]:
     return live_sock, live_pid
 
 
+def get_proc_ticks(pid: int) -> int | None:
+    try:
+        parts = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split()
+        return int(parts[13]) + int(parts[14])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
 def query_sway_output_power(sock: str, output: str) -> tuple[bool, bool | None]:
-    """Returns (ipc_healthy, output_power_on)."""
     try:
         res = subprocess.run(
             ["swaymsg", "-s", sock, "-t", "get_outputs", "-r"],
@@ -108,7 +118,6 @@ def query_sway_output_power(sock: str, output: str) -> tuple[bool, bool | None]:
         outputs = json.loads(res.stdout)
         for item in outputs:
             if item.get("name") == output:
-                # Sway 1.8+ exposes "power" (bool), older exposes "dpms" (bool)
                 pwr = item.get("power")
                 if pwr is None:
                     pwr = item.get("dpms")
@@ -118,8 +127,46 @@ def query_sway_output_power(sock: str, output: str) -> tuple[bool, bool | None]:
         return False, None
 
 
+def nudge_wayland_surface(sock: str) -> None:
+    try:
+        subprocess.run(
+            [
+                "swaymsg",
+                "-s",
+                sock,
+                "fullscreen disable; fullscreen enable; seat - cursor move 1 1; seat - cursor move -1 -1",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def restart_kiosk_chrome() -> None:
+    uid = str(os.getuid())
+    log("Chrome Wayland surface stalled (0 Sway frame ticks); restarting Chrome process")
+    subprocess.run(
+        ["pkill", "-TERM", "-u", uid, "-x", "chrome"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=3,
+        check=False,
+    )
+    time.sleep(2.0)
+    subprocess.run(
+        ["pkill", "-KILL", "-u", uid, "-x", "chrome"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=3,
+        check=False,
+    )
+
+
 def recover_hung_sway(pid: int) -> None:
-    log(f"Sway PID {pid} IPC unresponsive for 2 checks; terminating session so getty@tty1 restarts kiosk")
+    log(f"Sway PID {pid} unresponsive; terminating session so getty@tty1 restarts kiosk")
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -148,23 +195,8 @@ def set_screen_power(sock: str, output: str, power_on: bool) -> bool:
         return False
 
     if power_on:
-        # Force Wayland xdg_toplevel.configure + frame callback wakeup in Chromium Ozone/Wayland
         time.sleep(0.3)
-        try:
-            subprocess.run(
-                [
-                    "swaymsg",
-                    "-s",
-                    sock,
-                    "fullscreen disable; fullscreen enable; seat - cursor move 1 1; seat - cursor move -1 -1",
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=3,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            pass
+        nudge_wayland_surface(sock)
     return True
 
 
@@ -181,7 +213,16 @@ def load_state() -> dict:
     try:
         return json.loads(STATE_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"last_seen": 0.0, "power": None, "brightness": None, "sway_hangs": 0}
+        return {
+            "last_seen": 0.0,
+            "power": None,
+            "brightness": None,
+            "sway_hangs": 0,
+            "render_stalls": 0,
+            "last_sway_pid": None,
+            "last_sway_ticks": None,
+            "last_sway_check_ts": 0.0,
+        }
 
 
 def save_state(state: dict) -> None:
@@ -197,7 +238,8 @@ def main() -> None:
         return
 
     state = load_state()
-    ipc_ok, actual_power = query_sway_output_power(sock, cfg.get("OUTPUT_NAME", "eDP-1"))
+    output = cfg.get("OUTPUT_NAME", "eDP-1")
+    ipc_ok, actual_power = query_sway_output_power(sock, output)
     if not ipc_ok:
         hangs = int(state.get("sway_hangs", 0)) + 1
         state["sway_hangs"] = hangs
@@ -218,14 +260,13 @@ def main() -> None:
     night_end = parse_hhmm(cfg.get("NIGHT_END", "07:30"))
     evening_start = parse_hhmm(cfg.get("EVENING_START", "20:00"))
     grace = int(cfg.get("ABSENCE_GRACE_SEC", "900"))
-    output = cfg.get("OUTPUT_NAME", "eDP-1")
 
     is_night = in_time_window(now_min, night_start, night_end)
     seen = False
     if is_night:
         desired_power = False
     else:
-        seen = is_host_present(cfg.get("PHONE_IP", "")) or is_host_present(cfg.get("PC_IP", ""))
+        seen = is_host_present(cfg.get("PC_IP", ""))
         if seen:
             state["last_seen"] = now
         desired_power = (now - float(state.get("last_seen", 0.0))) < grace
@@ -240,6 +281,10 @@ def main() -> None:
 
         if set_screen_power(sock, output, desired_power):
             state["power"] = desired_power
+            state["render_stalls"] = 0
+            state["last_sway_pid"] = sway_pid
+            state["last_sway_ticks"] = get_proc_ticks(sway_pid)
+            state["last_sway_check_ts"] = now
             idle_sec = int(now - float(state.get("last_seen", 0.0)))
             log(f"Display {'ON (wake+repaint)' if desired_power else 'OFF'} | seen={seen} is_night={is_night} idle={idle_sec}s")
     elif desired_power:
@@ -248,6 +293,43 @@ def main() -> None:
         if state.get("brightness") != target_pct:
             set_brightness(target_pct)
             state["brightness"] = target_pct
+
+        # Render-stall watchdog while display is ON:
+        # Healthy kiosk commits >=100 Sway ticks per 30s; frozen Chrome GPU swapchain commits 0 ticks.
+        cur_ticks = get_proc_ticks(sway_pid)
+        prev_pid = state.get("last_sway_pid")
+        prev_ticks = state.get("last_sway_ticks")
+        prev_ts = float(state.get("last_sway_check_ts", 0.0))
+
+        if cur_ticks is not None:
+            if prev_pid != sway_pid or prev_ticks is None:
+                state["last_sway_pid"] = sway_pid
+                state["last_sway_ticks"] = cur_ticks
+                state["last_sway_check_ts"] = now
+                state["render_stalls"] = 0
+            elif (now - prev_ts) >= 15.0:
+                delta_ticks = cur_ticks - int(prev_ticks)
+                state["last_sway_ticks"] = cur_ticks
+                state["last_sway_check_ts"] = now
+
+                if delta_ticks <= 2:
+                    stalls = int(state.get("render_stalls", 0)) + 1
+                    state["render_stalls"] = stalls
+                    if stalls == 1:
+                        log(f"Render stall #1 (sway delta_ticks={delta_ticks}); nudging Wayland surface")
+                        nudge_wayland_surface(sock)
+                    elif stalls in (2, 3):
+                        restart_kiosk_chrome()
+                    else:
+                        state["render_stalls"] = 0
+                        save_state(state)
+                        recover_hung_sway(sway_pid)
+                        return
+                else:
+                    state["render_stalls"] = 0
+    else:
+        state["render_stalls"] = 0
+        state["last_sway_ticks"] = None
 
     save_state(state)
 
